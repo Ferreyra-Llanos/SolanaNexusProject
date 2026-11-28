@@ -11,7 +11,8 @@
     "test:watch": "vitest --project unit",
     "test:devnet": "vitest run --project devnet",
     "db:check": "tsx scripts/db-check.mts",
-    "db:backfill-customers": "tsx --conditions=react-server scripts/backfill-customers.mts"
+    "db:backfill-customers": "tsx --conditions=react-server scripts/backfill-customers.mts",
+    "receipts:setup": "tsx --conditions=react-server scripts/receipts-setup.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",

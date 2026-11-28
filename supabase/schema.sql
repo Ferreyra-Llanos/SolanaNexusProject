@@ -1,6 +1,6 @@
 -- =============================================================================
 -- EMPRENDECHAIN - Esquema de base de datos (Supabase / PostgreSQL)
--- VERSIÓN 4
+-- VERSIÓN 5
 --
 -- Ejecutar COMPLETO en: Supabase Dashboard -> SQL Editor -> New query -> Run.
 -- Es re-ejecutable: se puede correr cuantas veces haga falta, sobre una base
@@ -9,6 +9,9 @@
 -- Para revisar si tu base está al día: npm run db:check
 --
 -- Novedades:
+--   v5: orders.receipt_address y orders.receipt_signature (recibo on-chain del
+--       programa emprendechain_receipts). Requiere RECEIPTS_PROGRAM_ID y
+--       RECEIPTS_AUTHORITY_SECRET en .env.local para registrar recibos.
 --   v4: orders.customer_ref (cliente anónimo) y mark_order_paid con p_customer_ref.
 --       Requiere CUSTOMER_REF_SECRET en .env.local.
 --   v3: privilegios de tabla (GRANT) para proyectos nuevos de Supabase.
@@ -104,6 +107,21 @@ end $$;
 create index if not exists orders_store_id_customer_ref_idx
   on public.orders (store_id, customer_ref) where customer_ref is not null;
 
+-- Migración v5: recibo on-chain (programa Rust/Anchor emprendechain_receipts).
+-- receipt_address: PDA ["receipt", order_hash] donde vive el recibo.
+-- receipt_signature: transacción que lo registró (puede faltar si lo registró
+-- otra llamada simultánea; la PDA alcanza para verificarlo).
+alter table public.orders add column if not exists receipt_address text;
+alter table public.orders add column if not exists receipt_signature text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'orders_receipt_address_format') then
+    alter table public.orders
+      add constraint orders_receipt_address_format
+      check (receipt_address is null or receipt_address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$');
+  end if;
+end $$;
+
 create index if not exists orders_store_id_created_at_idx on public.orders (store_id, created_at desc);
 create index if not exists orders_store_id_status_idx     on public.orders (store_id, status);
 
@@ -119,6 +137,9 @@ grant select                         on public.stores, public.products to anon;
 grant select, insert, update, delete on public.stores, public.products to authenticated;
 grant select                         on public.orders                  to authenticated;
 grant select, insert, update, delete on public.stores, public.products, public.orders to service_role;
+-- v5: algunos proyectos de Supabase dan acceso automático a tablas nuevas. Las
+-- órdenes nunca deben ser accesibles sin sesión (además de RLS, sin privilegio).
+revoke all on public.orders from anon;
 
 -- =============================================================================
 -- Row Level Security

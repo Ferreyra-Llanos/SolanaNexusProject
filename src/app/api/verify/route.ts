@@ -1,13 +1,64 @@
+import type { Address } from '@solana/kit';
+import { after } from 'next/server';
 import { z } from 'zod';
 
 import { ApiError, handleApiError, jsonError, parseJsonBody } from '@/lib/api';
 import { computeCustomerRef, isCustomerRefConfigured } from '@/lib/customer-ref';
-import { explorerTxUrl, fromMicroUnits, getRpc, toMicroUnits, verifySolanaTransaction } from '@/lib/solana';
+import { isReceiptsConfigured, registerReceipt } from '@/lib/receipts';
+import {
+  explorerTxUrl,
+  fromMicroUnits,
+  getPaymentMint,
+  getRpc,
+  toMicroUnits,
+  verifySolanaTransaction,
+} from '@/lib/solana';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { VerifyResponse } from '@/types/api';
 import type { Order } from '@/types/database';
 
 const verifySchema = z.object({ orderId: z.uuid() });
+
+/** Órdenes con un registro de recibo en curso en este proceso (evita duplicar envíos). */
+const receiptsInFlight = new Set<string>();
+
+/**
+ * Registra el recibo on-chain de una orden pagada, después de responder.
+ * No hace nada si ya tiene recibo, si falta configuración o si ya está en curso.
+ */
+function scheduleReceipt(order: Order) {
+  if (order.receipt_address || !order.tx_signature || !isReceiptsConfigured()) return;
+  if (receiptsInFlight.has(order.id)) return;
+  receiptsInFlight.add(order.id);
+
+  after(async () => {
+    try {
+      const mint = getPaymentMint();
+      const micro = toMicroUnits(order.total_usdc);
+      const result = await registerReceipt({
+        orderHash: order.order_hash,
+        storeWallet: order.recipient_address as Address,
+        mint,
+        // USDC en micro-unidades; en modo prueba con SOL, el monto va en lamports.
+        amount: mint ? micro : micro * 1000n,
+        paymentSignature: order.tx_signature!,
+      });
+      const { error } = await createAdminClient()
+        .from('orders')
+        .update({
+          receipt_address: result.receiptAddress,
+          receipt_signature: result.status === 'REGISTERED' ? result.signature : null,
+        })
+        .eq('id', order.id);
+      if (error) throw error;
+      console.log(`[verify] recibo on-chain de ${order.id}: ${result.status} ${result.receiptAddress}`);
+    } catch (error) {
+      console.error(`[verify] no se pudo registrar el recibo on-chain de ${order.id}`, error);
+    } finally {
+      receiptsInFlight.delete(order.id);
+    }
+  });
+}
 
 function paidResponse(order: Order): VerifyResponse {
   return {
@@ -34,7 +85,10 @@ export async function POST(request: Request) {
     if (error) throw error;
     if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'La orden no existe');
 
-    if (order.status === 'PAID') return Response.json(paidResponse(order));
+    if (order.status === 'PAID') {
+      scheduleReceipt(order); // por si el registro anterior falló
+      return Response.json(paidResponse(order));
+    }
     if (order.status === 'FAILED') {
       return Response.json({ status: 'FAILED', orderId, orderHash: order.order_hash } satisfies VerifyResponse);
     }
@@ -88,6 +142,11 @@ export async function POST(request: Request) {
     }
     if (rpcError) throw rpcError;
     if (!paidOrder) throw new Error('mark_order_paid no devolvió la orden');
+
+    // Recibo on-chain (programa Rust emprendechain_receipts). Se registra después
+    // de responder, para no demorar al comprador. Si falla, el pago ya quedó
+    // confirmado; el próximo /api/verify de una orden PAID lo reintenta.
+    scheduleReceipt(paidOrder);
 
     return Response.json(paidResponse(paidOrder));
   } catch (error) {

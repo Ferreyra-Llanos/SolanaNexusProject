@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 import { DASHBOARD_RANGES, getCustomerMetrics, getSalesDashboard, type DashboardRange } from '@/lib/analytics';
 import { requireStore } from '@/lib/auth';
 import { customerAlias } from '@/lib/customer-alias';
-import { explorerTxUrl, formatUsdc, getPaymentCurrency } from '@/lib/solana';
+import { explorerAddressUrl, explorerTxUrl, formatUsdc, getPaymentCurrency } from '@/lib/solana';
 import type { OrderStatus } from '@/types/database';
 
 import { CopyButton } from './copy-button';
@@ -160,6 +160,16 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
                       className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-violet-600 hover:underline"
                     >
                       Auditar transacción y memo en Solana Explorer <ExternalLink className="size-3.5" aria-hidden />
+                    </a>
+                  )}
+                  {order.status === 'PAID' && order.receipt_address && (
+                    <a
+                      href={explorerAddressUrl(order.receipt_address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 ml-0 flex w-fit items-center gap-1 text-sm font-medium text-emerald-600 hover:underline sm:mt-3 sm:ml-4 sm:inline-flex"
+                    >
+                      Recibo on-chain (programa EmprendeChain) <ExternalLink className="size-3.5" aria-hidden />
                     </a>
                   )}
                 </li>

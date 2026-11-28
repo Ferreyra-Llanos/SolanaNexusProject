@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 
 import { createClient, type PostgrestError } from '@supabase/supabase-js';
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const ENV_FILE = '.env.local';
 
 if (!existsSync(ENV_FILE)) {
@@ -58,6 +58,15 @@ const aiKey = { groq: 'GROQ_API_KEY', google: 'GOOGLE_GENERATIVE_AI_API_KEY', op
 if (aiKey && !isPlaceholder(process.env[aiKey]?.trim() ?? '')) ok(`${aiKey} (Nex con ${provider})`);
 else warn(`Falta la clave de IA para AI_PROVIDER=${provider}`, 'Nex no responderá hasta configurarla. El resto funciona.');
 
+const programId = process.env.RECEIPTS_PROGRAM_ID?.trim() ?? '';
+const receiptsSecret = process.env.RECEIPTS_AUTHORITY_SECRET?.trim() ?? '';
+if (programId && receiptsSecret) ok('RECEIPTS_PROGRAM_ID y RECEIPTS_AUTHORITY_SECRET (recibos on-chain)');
+else
+  warn(
+    'Faltan RECEIPTS_PROGRAM_ID o RECEIPTS_AUTHORITY_SECRET',
+    'Los pagos se confirman igual, pero sin registrar el recibo en el programa on-chain. Ver README → Programa on-chain.',
+  );
+
 if (failures > 0 && (!url || isPlaceholder(serviceKey))) {
   console.log('\nCompleta las variables de Supabase y vuelve a ejecutar.\n');
   process.exit(1);
@@ -85,6 +94,8 @@ for (const table of ['stores', 'products', 'orders'] as const) {
 const columns: [string, string][] = [
   ['recipient_address', 'v2'],
   ['customer_ref', 'v4'],
+  ['receipt_address', 'v5'],
+  ['receipt_signature', 'v5'],
 ];
 for (const [column, version] of columns) {
   const { error } = await admin.from('orders').select(column).limit(1);

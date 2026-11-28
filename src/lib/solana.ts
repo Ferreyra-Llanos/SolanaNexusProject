@@ -78,6 +78,10 @@ export function explorerTxUrl(signature: string): string {
   return `https://explorer.solana.com/tx/${signature}?cluster=${SOLANA_CLUSTER}`;
 }
 
+export function explorerAddressUrl(address: string): string {
+  return `https://explorer.solana.com/address/${address}?cluster=${SOLANA_CLUSTER}`;
+}
+
 // -----------------------------------------------------------------------------
 // Montos: aritmética exacta en micro-unidades (bigint) para evitar errores de float
 // -----------------------------------------------------------------------------

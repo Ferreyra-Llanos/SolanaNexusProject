@@ -33,6 +33,9 @@ type OrderRow = {
   tx_signature: string | null;
   /** Cliente anónimo (HMAC por tienda). Ver src/lib/customer-ref.ts. */
   customer_ref: string | null;
+  /** Recibo on-chain (programa emprendechain_receipts): PDA y transacción. */
+  receipt_address: string | null;
+  receipt_signature: string | null;
   created_at: string;
   paid_at: string | null;
 };
@@ -121,6 +124,8 @@ export type Database = {
           order_hash: string;
           tx_signature?: string | null;
           customer_ref?: string | null;
+          receipt_address?: string | null;
+          receipt_signature?: string | null;
           created_at?: string;
           paid_at?: string | null;
         };
@@ -135,6 +140,8 @@ export type Database = {
           order_hash?: string;
           tx_signature?: string | null;
           customer_ref?: string | null;
+          receipt_address?: string | null;
+          receipt_signature?: string | null;
           created_at?: string;
           paid_at?: string | null;
         };
