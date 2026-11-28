@@ -58,7 +58,9 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 - [x] **"Pagar con mi wallet"** (idea de `solana-foundation/templates/kit/nextjs`): el modal detecta las wallets del navegador y paga con la misma transacción que el QR (`src/lib/solana-pay-tx.ts`). Usa `@solana/react` 6.10 y `@wallet-standard/react`, porque `@solana/pay` exige `@solana/kit` v6. Se rehízo el 28/11/2026: la primera versión se perdió por no estar commiteada.
 - [x] **Aviso y detección de pagos "sueltos"**: el modal advierte que no se pague desde "Enviar", y `/api/verify` detecta una transferencia del monto exacto a la tienda sin memo ni reference (`src/lib/solana-unlinked.ts`) y se lo explica al comprador. No confirma la orden: eso permitiría que cualquier pago del mismo monto cuente como venta.
+- [x] **Quitado el enlace `solana:` del modal**: en las pruebas del 28/11/2026, Phantom en el celular lo abrió como un envío común (transacción legacy sin memo ni reference) y los pagos no se pudieron confirmar. En el celular, fuera de Phantom, se ofrece "Abrir la tienda en Phantom" (`phantom.app/ul/browse/…`). Confirmar con una prueba que esa era la causa.
 - [ ] **Probar "Pagar con mi wallet" con Phantom real**, en SOL y en USDC.
+- [ ] **Escanear el QR con Phantom**: falta comprobar si el escáner de Phantom respeta el memo y la reference. Si no lo hace, el QR solo sirve para wallets que sí los respeten.
 - [ ] **Resolver pagos sueltos desde el panel**: hoy el comprador recibe el enlace para avisar a la tienda, pero el emprendedor no tiene cómo vincular esa transferencia a la orden. Se podría agregar en `/ventas`, marcándola como "confirmada manualmente" y no como verificada on-chain.
 - [ ] **Wallet integrada de Phantom** (`community/phantom-embedded-react`): compradores sin wallet, con login de Google, Apple o email.
 

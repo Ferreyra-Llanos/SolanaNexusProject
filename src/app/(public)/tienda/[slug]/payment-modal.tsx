@@ -9,7 +9,6 @@ import {
   Info,
   LoaderCircle,
   TriangleExclamationPoint,
-  Wallet,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -150,13 +149,10 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
               <WalletPay solanaPayUrl={checkout.solanaPayUrl} />
             </div>
 
-            {/* En el celular, el enlace solana: abre la app de la wallet (en PC las extensiones no lo manejan). */}
-            <a
-              href={checkout.solanaPayUrl}
-              className="mt-3 flex items-center justify-center gap-1.5 text-xs text-zinc-500 underline hover:text-zinc-700 dark:hover:text-zinc-300"
-            >
-              <Wallet className="size-3.5" aria-hidden /> ¿Estás en el celular? Abrir en la app de tu wallet
-            </a>
+            {/*
+              No se ofrece el enlace `solana:` (deep link): en las pruebas, Phantom lo abrió como un
+              envío común, sin memo ni reference, y esos pagos no se pueden confirmar.
+            */}
 
             {unlinkedUrl ? (
               <div
@@ -168,21 +164,20 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
                   Llegó una transferencia por este monto, pero sin los datos del pedido.
                 </p>
                 <p className="mt-1 text-xs">
-                  Parece hecha con &quot;Enviar&quot; de la wallet, que no incluye el código del pedido, así que no
-                  podemos confirmarla automáticamente. Si fuiste tú, contacta a la tienda y comparte este enlace:{' '}
+                  La wallet la envió como una transferencia común, sin el código del pedido, así que no podemos
+                  confirmarla automáticamente. Si fuiste tú, contacta a la tienda y comparte este enlace:{' '}
                   <a href={unlinkedUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline">
                     ver la transferencia
                   </a>
-                  . Para que se confirme solo, paga con el QR o con &quot;Pagar con mi wallet&quot;.
+                  . Para que se confirme solo, usa el botón &quot;Pagar con mi wallet&quot;.
                 </p>
               </div>
             ) : (
               <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-3 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 <span>
-                  No pagues desde &quot;Enviar&quot; de tu wallet ni copiando la dirección: así el pago llega sin los
-                  datos del pedido y no se confirma solo. Escanea el QR desde el escáner principal de la wallet o usa
-                  &quot;Pagar con mi wallet&quot;.
+                  Paga con el botón &quot;Pagar con mi wallet&quot;. No uses &quot;Enviar&quot; de tu wallet ni copies la
+                  dirección: el pago llegaría sin los datos del pedido y no se confirmaría solo.
                 </span>
               </p>
             )}

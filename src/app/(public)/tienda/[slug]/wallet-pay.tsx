@@ -11,16 +11,23 @@
  * pago escaneado. La app nunca ve claves: firma la wallet.
  */
 import { CreateTransferError } from '@solana/pay';
-import { createSolanaRpc, signAndSendTransactionMessageWithSigners } from '@solana/kit';
-import { useWalletAccountTransactionSendingSigner } from '@solana/react';
+import {
+  createSolanaRpc,
+  getBase64EncodedWireTransaction,
+  getSignatureFromTransaction,
+  signTransactionMessageWithSigners,
+  type Signature,
+} from '@solana/kit';
+import { useWalletAccountTransactionSigner } from '@solana/react';
 import { useConnect, useWallets, type UiWallet, type UiWalletAccount } from '@wallet-standard/react';
 import { CircleCheck, LoaderCircle, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
-import { getRpcUrl } from '@/lib/solana';
+import { explorerTxUrl, getRpcUrl } from '@/lib/solana';
 import { buildPaymentMessage } from '@/lib/solana-pay-tx';
 
 const CHAIN = 'solana:devnet' as const;
+const CONFIRM_TIMEOUT_MS = 60_000;
 
 /** Mensaje claro para los errores más comunes al pagar. */
 function friendlyError(error: unknown): string {
@@ -44,9 +51,8 @@ function friendlyError(error: unknown): string {
 }
 
 function useDevnetWallets() {
-  return useWallets().filter(
-    (w) => w.chains.includes(CHAIN) && w.features.includes('solana:signAndSendTransaction'),
-  );
+  // Se usa solana:signTransaction (solo firmar): el envío a Devnet lo hace la página.
+  return useWallets().filter((w) => w.chains.includes(CHAIN) && w.features.includes('solana:signTransaction'));
 }
 
 export function WalletPay({ solanaPayUrl, disabled }: { solanaPayUrl: string; disabled?: boolean }) {
@@ -54,10 +60,28 @@ export function WalletPay({ solanaPayUrl, disabled }: { solanaPayUrl: string; di
   const [account, setAccount] = useState<UiWalletAccount | null>(null);
 
   if (wallets.length === 0) {
+    // En el celular, las wallets solo están disponibles dentro de su propio navegador.
+    // Este enlace abre la misma página dentro de Phantom, donde el botón sí aparece.
+    const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile && typeof window !== 'undefined') {
+      const phantomBrowse = `https://phantom.app/ul/browse/${encodeURIComponent(window.location.href)}?ref=${encodeURIComponent(window.location.origin)}`;
+      return (
+        <div className="space-y-2 text-center">
+          <a
+            href={phantomBrowse}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
+          >
+            <Wallet className="size-4" aria-hidden /> Abrir la tienda en Phantom
+          </a>
+          <p className="text-xs text-zinc-500">
+            Se abre dentro de la app de Phantom. Ahí vuelve a agregar el producto y toca &quot;Pagar con mi wallet&quot;.
+          </p>
+        </div>
+      );
+    }
     return (
       <p className="text-center text-xs text-zinc-500">
-        Para pagar desde este navegador, instala una wallet como Phantom o Solflare. También puedes escanear el QR
-        con tu celular.
+        Para pagar desde este navegador, instala la extensión de una wallet como Phantom o Solflare.
       </p>
     );
   }
@@ -122,6 +146,19 @@ function ConnectButton({ wallet, onConnected }: { wallet: UiWallet; onConnected:
   );
 }
 
+/** Espera a que la transacción quede confirmada en Devnet; lanza si falló o no aparece. */
+async function waitForConfirmation(rpc: ReturnType<typeof createSolanaRpc>, signature: Signature) {
+  const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const { value } = await rpc.getSignatureStatuses([signature]).send();
+    const status = value[0];
+    if (status?.err) throw new Error(`La red rechazó el pago: ${JSON.stringify(status.err)}`);
+    if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') return;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error('NOT_LANDED');
+}
+
 function PayWithAccount({
   account,
   solanaPayUrl,
@@ -133,31 +170,56 @@ function PayWithAccount({
   disabled?: boolean;
   onReset: () => void;
 }) {
-  const signer = useWalletAccountTransactionSendingSigner(account, CHAIN);
-  const [state, setState] = useState<'idle' | 'paying' | 'sent'>('idle');
+  // La wallet solo FIRMA; la página envía la transacción a Devnet. Así el pago
+  // no depende de la red que tenga seleccionada la wallet (en el celular,
+  // Phantom envía por su propia red y el pago podía no llegar a Devnet).
+  const signer = useWalletAccountTransactionSigner(account, CHAIN);
+  const [state, setState] = useState<'idle' | 'signing' | 'sending' | 'confirmed'>('idle');
+  const [signature, setSignature] = useState<Signature | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function pay() {
     setError(null);
-    setState('paying');
+    setSignature(null);
+    setState('signing');
+    const rpc = createSolanaRpc(getRpcUrl());
     try {
-      const message = await buildPaymentMessage(createSolanaRpc(getRpcUrl()), signer, solanaPayUrl);
-      // La wallet firma y envía. La confirmación llega por el polling de /api/verify.
-      await signAndSendTransactionMessageWithSigners(message);
-      setState('sent');
+      const message = await buildPaymentMessage(rpc, signer, solanaPayUrl);
+      const signed = await signTransactionMessageWithSigners(message);
+      const sig = getSignatureFromTransaction(signed);
+      setSignature(sig);
+      setState('sending');
+      await rpc
+        .sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: 'base64', preflightCommitment: 'confirmed' })
+        .send();
+      await waitForConfirmation(rpc, sig);
+      // La orden la confirma /api/verify (polling del modal) en los próximos segundos.
+      setState('confirmed');
     } catch (e) {
       console.error('[wallet-pay]', e);
-      setError(friendlyError(e));
+      setError(
+        e instanceof Error && e.message === 'NOT_LANDED'
+          ? 'El pago no apareció en Devnet después de un minuto. Puedes intentarlo de nuevo: no se cobró dos veces si no llegó.'
+          : e instanceof Error && e.message.startsWith('La red rechazó')
+            ? e.message
+            : friendlyError(e),
+      );
       setState('idle');
     }
   }
 
   const short = `${account.address.slice(0, 4)}…${account.address.slice(-4)}`;
+  const explorerLink = signature && (
+    <a href={explorerTxUrl(signature)} target="_blank" rel="noopener noreferrer" className="underline">
+      ver en Explorer
+    </a>
+  );
 
-  if (state === 'sent') {
+  if (state === 'confirmed') {
     return (
       <p className="flex items-center justify-center gap-2 text-sm text-emerald-700 dark:text-emerald-400" aria-live="polite">
-        <CircleCheck className="size-4" aria-hidden /> Pago enviado. Esperando la confirmación de la red…
+        <CircleCheck className="size-4" aria-hidden />
+        <span>Pago registrado en Solana ({explorerLink}). Confirmando tu pedido…</span>
       </p>
     );
   }
@@ -167,12 +229,17 @@ function PayWithAccount({
       <button
         type="button"
         onClick={pay}
-        disabled={disabled || state === 'paying'}
+        disabled={disabled || state !== 'idle'}
         className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
       >
-        {state === 'paying' ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Wallet className="size-4" aria-hidden />}
-        {state === 'paying' ? 'Confirma el pago en tu wallet…' : 'Pagar con mi wallet'}
+        {state !== 'idle' ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Wallet className="size-4" aria-hidden />}
+        {state === 'signing'
+          ? 'Aprueba el pago en tu wallet…'
+          : state === 'sending'
+            ? 'Enviando el pago a Solana…'
+            : 'Pagar con mi wallet'}
       </button>
+      {state === 'sending' && signature && <p className="text-xs text-zinc-500">Transacción enviada · {explorerLink}</p>}
       <p className="text-xs text-zinc-500">
         Cuenta {short} ·{' '}
         <button type="button" onClick={onReset} className="underline hover:text-zinc-700 dark:hover:text-zinc-300">
