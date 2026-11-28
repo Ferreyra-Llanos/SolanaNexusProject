@@ -1,0 +1,232 @@
+'use client';
+
+import { Check, CircleCheck, CircleX, Copy, ExternalLink, LoaderCircle, Wallet, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useEffect, useRef, useState } from 'react';
+
+import { formatUsdc } from '@/lib/solana';
+import type { CheckoutResponse, VerifyResponse } from '@/types/api';
+
+const POLL_INTERVAL_MS = 3000;
+
+interface PaymentModalProps {
+  checkout: CheckoutResponse;
+  onPaid: () => void;
+  onClose: () => void;
+}
+
+type PaidResult = Extract<VerifyResponse, { status: 'PAID' }>;
+
+export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
+  const [paid, setPaid] = useState<PaidResult | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [networkIssue, setNetworkIssue] = useState(false);
+  const onPaidRef = useRef(onPaid);
+
+  useEffect(() => {
+    onPaidRef.current = onPaid;
+  }, [onPaid]);
+
+  // Polling a /api/verify cada 3 s. Se usa setTimeout encadenado (no
+  // setInterval) para que nunca haya dos verificaciones en vuelo a la vez.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function poll() {
+      try {
+        const res = await fetch('/api/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: checkout.orderId }),
+        });
+        if (cancelled) return;
+
+        if (res.ok) {
+          const data = (await res.json()) as VerifyResponse;
+          if (cancelled) return;
+          setNetworkIssue(false);
+          if (data.status === 'PAID') {
+            setPaid(data);
+            onPaidRef.current();
+            return; // fin del polling
+          }
+          if (data.status === 'FAILED') {
+            setFailed(true);
+            return;
+          }
+        } else {
+          // 503 (RPC caído) o 5xx: seguir intentando.
+          setNetworkIssue(res.status >= 500);
+        }
+      } catch {
+        if (!cancelled) setNetworkIssue(true);
+      }
+      if (!cancelled) timer = setTimeout(poll, POLL_INTERVAL_MS);
+    }
+
+    timer = setTimeout(poll, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [checkout.orderId]);
+
+  // Cerrar con Escape.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payment-title"
+        className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-zinc-900"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="absolute top-4 right-4 rounded-full p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <X className="size-5" />
+        </button>
+
+        {paid ? (
+          <Receipt checkout={checkout} paid={paid} onClose={onClose} />
+        ) : failed ? (
+          <div className="py-6 text-center">
+            <CircleX className="mx-auto size-12 text-red-600" aria-hidden />
+            <h2 id="payment-title" className="mt-3 text-xl font-semibold">
+              La orden no pudo completarse
+            </h2>
+            <p className="mt-2 text-sm text-zinc-500">Vuelve al carrito e inicia un nuevo pago.</p>
+          </div>
+        ) : (
+          <>
+            <h2 id="payment-title" className="text-xl font-semibold">
+              Escanea para pagar
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Usa una wallet compatible con Solana Pay (Phantom, Solflare) configurada en <strong>Devnet</strong>.
+            </p>
+
+            <div className="mt-5 flex justify-center">
+              <div className="rounded-xl bg-white p-3 ring-1 ring-zinc-200">
+                <QRCodeSVG value={checkout.solanaPayUrl} size={232} level="M" marginSize={0} />
+              </div>
+            </div>
+
+            <p className="mt-4 text-center text-3xl font-bold tabular-nums">
+              {formatUsdc(checkout.totalUsdc)} <span className="text-lg font-medium">{checkout.currency}</span>
+            </p>
+
+            <a
+              href={checkout.solanaPayUrl}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              <Wallet className="size-4" aria-hidden /> Abrir en mi wallet
+            </a>
+
+            <div
+              className="mt-4 flex items-center justify-center gap-2 text-sm text-zinc-600 dark:text-zinc-400"
+              aria-live="polite"
+            >
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              {networkIssue ? 'Problemas de conexión con Solana, reintentando…' : 'Esperando confirmación del pago…'}
+            </div>
+
+            <HashBox hash={checkout.orderHash} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid: PaidResult; onClose: () => void }) {
+  return (
+    <div>
+      <div className="text-center">
+        <CircleCheck className="mx-auto size-14 text-emerald-600" aria-hidden />
+        <h2 id="payment-title" className="mt-3 text-xl font-semibold">
+          ¡Pago confirmado!
+        </h2>
+        <p className="mt-1 text-2xl font-bold tabular-nums">
+          {formatUsdc(checkout.totalUsdc)} {checkout.currency}
+        </p>
+        {paid.paidAt && (
+          <p className="mt-1 text-sm text-zinc-500">{new Date(paid.paidAt).toLocaleString('es')}</p>
+        )}
+      </div>
+
+      <dl className="mt-6 space-y-3 text-sm">
+        <div>
+          <dt className="text-zinc-500">Orden</dt>
+          <dd className="font-mono break-all">{checkout.orderId}</dd>
+        </div>
+        <div>
+          <dt className="text-zinc-500">Firma de la transacción</dt>
+          <dd className="font-mono break-all">{paid.signature}</dd>
+        </div>
+      </dl>
+
+      <HashBox hash={paid.orderHash} />
+
+      <p className="mt-3 text-xs text-zinc-500">
+        En el explorador, el Memo de la transacción debe coincidir exactamente con este hash de integridad.
+      </p>
+
+      <a
+        href={paid.explorerUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-3 font-medium text-white hover:bg-violet-700"
+      >
+        Ver en Solana Explorer <ExternalLink className="size-4" aria-hidden />
+      </a>
+      <button
+        type="button"
+        onClick={onClose}
+        className="mt-2 w-full rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+      >
+        Volver a la tienda
+      </button>
+    </div>
+  );
+}
+
+function HashBox({ hash }: { hash: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(hash);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Portapapeles no disponible (p. ej. http sin TLS): el hash sigue visible.
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-zinc-500">Hash de integridad (SHA-256)</span>
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex items-center gap-1 text-xs text-violet-600 hover:underline"
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          {copied ? 'Copiado' : 'Copiar'}
+        </button>
+      </div>
+      <p className="mt-1 font-mono text-xs break-all">{hash}</p>
+    </div>
+  );
+}

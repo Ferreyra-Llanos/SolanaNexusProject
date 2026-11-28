@@ -1,0 +1,77 @@
+'use client';
+
+import { LoaderCircle } from 'lucide-react';
+import { useActionState, useState } from 'react';
+
+import { initialActionState } from '@/types/forms';
+
+import { signIn, signUp } from './actions';
+
+export function LoginForm() {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [signInState, signInAction, signInPending] = useActionState(signIn, initialActionState);
+  const [signUpState, signUpAction, signUpPending] = useActionState(signUp, initialActionState);
+
+  const isSignIn = mode === 'signin';
+  const state = isSignIn ? signInState : signUpState;
+  const pending = isSignIn ? signInPending : signUpPending;
+
+  return (
+    <form action={isSignIn ? signInAction : signUpAction} className="space-y-4">
+      <div>
+        <label htmlFor="email" className="block text-sm font-medium">
+          Email
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800"
+        />
+      </div>
+      <div>
+        <label htmlFor="password" className="block text-sm font-medium">
+          Contraseña
+        </label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          minLength={8}
+          autoComplete={isSignIn ? 'current-password' : 'new-password'}
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800"
+        />
+      </div>
+
+      {state.error && (
+        <p role="alert" className="text-sm text-red-600">
+          {state.error}
+        </p>
+      )}
+      {state.success && <p className="text-sm text-emerald-600">{state.success}</p>}
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 font-medium text-white hover:bg-violet-700 disabled:opacity-50"
+      >
+        {pending && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+        {isSignIn ? 'Ingresar' : 'Crear cuenta'}
+      </button>
+
+      <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+        {isSignIn ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
+        <button
+          type="button"
+          onClick={() => setMode(isSignIn ? 'signup' : 'signin')}
+          className="font-medium text-violet-600 hover:underline"
+        >
+          {isSignIn ? 'Regístrate' : 'Ingresa'}
+        </button>
+      </p>
+    </form>
+  );
+}

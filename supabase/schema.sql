@@ -1,0 +1,194 @@
+-- =============================================================================
+-- EMPRENDECHAIN - Esquema de base de datos (Supabase / PostgreSQL)
+-- Ejecutar completo en: Supabase Dashboard -> SQL Editor -> New query
+-- Es idempotente en lo posible (IF NOT EXISTS / OR REPLACE / DROP POLICY IF EXISTS).
+-- =============================================================================
+
+create extension if not exists "pgcrypto";  -- gen_random_uuid()
+
+-- -----------------------------------------------------------------------------
+-- 1. stores
+-- -----------------------------------------------------------------------------
+create table if not exists public.stores (
+  id              uuid primary key default gen_random_uuid(),
+  owner_id        uuid not null references auth.users (id) on delete cascade,
+  name            text not null check (char_length(name) between 1 and 120),
+  slug            text not null unique
+                  check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) between 3 and 60),
+  -- Dirección pública Solana (base58, 32-44 chars). Nullable hasta que el
+  -- emprendedor la configure en el dashboard.
+  wallet_address  text check (wallet_address is null or wallet_address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'),
+  created_at      timestamptz not null default now()
+);
+
+create index if not exists stores_owner_id_idx on public.stores (owner_id);
+
+-- -----------------------------------------------------------------------------
+-- 2. products
+-- -----------------------------------------------------------------------------
+create table if not exists public.products (
+  id           uuid primary key default gen_random_uuid(),
+  store_id     uuid not null references public.stores (id) on delete cascade,
+  name         text not null check (char_length(name) between 1 and 160),
+  description  text,
+  -- USDC tiene 6 decimales on-chain.
+  price_usdc   numeric(18, 6) not null check (price_usdc > 0),
+  stock        integer not null default 0 check (stock >= 0),
+  image_url    text,
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists products_store_id_idx on public.products (store_id);
+
+-- -----------------------------------------------------------------------------
+-- 3. orders
+-- -----------------------------------------------------------------------------
+-- items (jsonb) se guarda como snapshot inmutable calculado en el servidor:
+--   [{ "product_id": uuid, "name": text, "unit_price_usdc": "1.50", "quantity": 2 }]
+create table if not exists public.orders (
+  id             uuid primary key default gen_random_uuid(),
+  store_id       uuid not null references public.stores (id) on delete restrict,
+  items          jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) > 0),
+  total_usdc     numeric(18, 6) not null check (total_usdc > 0),
+  status         text not null default 'PENDING' check (status in ('PENDING', 'PAID', 'FAILED')),
+  reference_key  text not null unique check (reference_key ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'),
+  -- Wallet de la tienda en el momento del checkout. Se verifica contra esta y no
+  -- contra stores.wallet_address, que el dueño puede cambiar después.
+  recipient_address text not null check (recipient_address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'),
+  order_hash     text not null check (order_hash ~ '^[0-9a-f]{64}$'),  -- SHA-256 hex
+  tx_signature   text unique,
+  created_at     timestamptz not null default now(),
+  paid_at        timestamptz,
+  constraint orders_paid_has_signature
+    check (status <> 'PAID' or (tx_signature is not null and paid_at is not null))
+);
+
+-- Migración por si ya ejecutaste una versión anterior de este script sin recipient_address.
+alter table public.orders add column if not exists recipient_address text;
+do $$
+begin
+  if not exists (select 1 from public.orders where recipient_address is null) then
+    alter table public.orders alter column recipient_address set not null;
+  end if;
+end $$;
+
+create index if not exists orders_store_id_created_at_idx on public.orders (store_id, created_at desc);
+create index if not exists orders_store_id_status_idx     on public.orders (store_id, status);
+
+-- =============================================================================
+-- Row Level Security
+-- =============================================================================
+-- Modelo de acceso:
+--   * anon/authenticated: pueden LEER tiendas y productos (catálogo público).
+--   * owner (authenticated): CRUD sobre su tienda y sus productos; solo LECTURA de sus órdenes.
+--   * service_role (solo servidor: /api/checkout, /api/verify): crea y actualiza órdenes.
+--     service_role omite RLS, por eso no hay políticas de INSERT/UPDATE en orders.
+alter table public.stores   enable row level security;
+alter table public.products enable row level security;
+alter table public.orders   enable row level security;
+
+-- ---- stores ----
+drop policy if exists "stores_public_read"  on public.stores;
+drop policy if exists "stores_owner_insert" on public.stores;
+drop policy if exists "stores_owner_update" on public.stores;
+drop policy if exists "stores_owner_delete" on public.stores;
+
+create policy "stores_public_read" on public.stores
+  for select to anon, authenticated using (true);
+
+create policy "stores_owner_insert" on public.stores
+  for insert to authenticated with check ((select auth.uid()) = owner_id);
+
+create policy "stores_owner_update" on public.stores
+  for update to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+create policy "stores_owner_delete" on public.stores
+  for delete to authenticated using ((select auth.uid()) = owner_id);
+
+-- ---- products ----
+drop policy if exists "products_public_read"  on public.products;
+drop policy if exists "products_owner_insert" on public.products;
+drop policy if exists "products_owner_update" on public.products;
+drop policy if exists "products_owner_delete" on public.products;
+
+create policy "products_public_read" on public.products
+  for select to anon, authenticated using (true);
+
+create policy "products_owner_insert" on public.products
+  for insert to authenticated
+  with check (exists (select 1 from public.stores s
+                      where s.id = store_id and s.owner_id = (select auth.uid())));
+
+create policy "products_owner_update" on public.products
+  for update to authenticated
+  using (exists (select 1 from public.stores s
+                 where s.id = store_id and s.owner_id = (select auth.uid())))
+  with check (exists (select 1 from public.stores s
+                      where s.id = store_id and s.owner_id = (select auth.uid())));
+
+create policy "products_owner_delete" on public.products
+  for delete to authenticated
+  using (exists (select 1 from public.stores s
+                 where s.id = store_id and s.owner_id = (select auth.uid())));
+
+-- ---- orders ----
+drop policy if exists "orders_owner_read" on public.orders;
+
+create policy "orders_owner_read" on public.orders
+  for select to authenticated
+  using (exists (select 1 from public.stores s
+                 where s.id = store_id and s.owner_id = (select auth.uid())));
+
+-- =============================================================================
+-- RPC: confirmar pago de forma atómica e idempotente
+-- =============================================================================
+-- La usa /api/verify (service_role) después de validar la transacción on-chain.
+-- En una sola transacción: marca la orden PAID, guarda la firma y descuenta stock.
+-- Si la orden ya estaba PAID, devuelve la fila sin volver a descontar stock
+-- (el polling cada 3 s puede llamar varias veces).
+create or replace function public.mark_order_paid(p_order_id uuid, p_tx_signature text)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders;
+  v_item  jsonb;
+begin
+  select * into v_order from public.orders where id = p_order_id for update;
+
+  if not found then
+    raise exception 'ORDER_NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  if v_order.status = 'PAID' then
+    return v_order;  -- idempotente
+  end if;
+
+  if v_order.status <> 'PENDING' then
+    raise exception 'ORDER_NOT_PENDING' using errcode = 'P0001';
+  end if;
+
+  -- El pago ya ocurrió on-chain: si el stock no alcanza se deja en 0 en lugar
+  -- de fallar, para no perder el registro de un pago real.
+  for v_item in select * from jsonb_array_elements(v_order.items) loop
+    update public.products
+       set stock = greatest(stock - (v_item ->> 'quantity')::int, 0)
+     where id = (v_item ->> 'product_id')::uuid
+       and store_id = v_order.store_id;
+  end loop;
+
+  update public.orders
+     set status = 'PAID', tx_signature = p_tx_signature, paid_at = now()
+   where id = p_order_id
+  returning * into v_order;
+
+  return v_order;
+end;
+$$;
+
+revoke all on function public.mark_order_paid(uuid, text) from public, anon, authenticated;
+grant execute on function public.mark_order_paid(uuid, text) to service_role;

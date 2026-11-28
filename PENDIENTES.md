@@ -1,0 +1,42 @@
+# Pendientes de EMPRENDECHAIN
+
+Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se resuelva.
+
+## Configuración y pruebas
+
+- [ ] **Crear `.env.local`** a partir de `.env.example`, con las claves reales de Supabase (y la de IA para el Paso 5).
+- [ ] **Ejecutar `supabase/schema.sql`** en Supabase. Si ya se había ejecutado una versión anterior, volver a ejecutarlo para que agregue `orders.recipient_address`.
+- [ ] **Probar el flujo completo en Devnet**: checkout → pagar con una wallet (Phantom/Solflare en Devnet) → `/api/verify` marca `PAID` y descuenta stock. Hasta ahora solo se probó la validación de los endpoints, sin Supabase real.
+- [ ] **Regenerar `src/types/database.ts`** con `npx supabase gen types typescript --project-id <ref>` cuando el proyecto esté enlazado. Hoy está escrito a mano.
+
+## Lógica de pagos
+
+- [ ] **Reserva de stock**: el checkout comprueba el stock pero no lo reserva. Si dos compradores pagan la última unidad, se venden dos y el stock queda en 0. Opción: descontar al crear la orden y devolverlo si expira.
+- [ ] **Órdenes abandonadas**: las órdenes `PENDING` nunca pasan a `FAILED`. Hace falta una expiración (p. ej. 30 min) que tenga en cuenta que un pago puede llegar tarde y debe poder confirmarse igual.
+- [ ] **Cobro en SOL**: si `NEXT_PUBLIC_USDC_MINT` está vacío, el monto en USDC se cobra tal cual en SOL, sin convertir. Sirve solo para pruebas; en producción usar USDC o agregar conversión por precio.
+
+## Tienda pública (Paso 4)
+
+- [ ] **Probar la tienda en un navegador**: el carrito, el modal con el QR y el comprobante solo se probaron por HTML y por API, contra un Supabase falso. Falta hacer clic en el flujo real y pagar con una wallet en Devnet.
+- [ ] **404 real para tiendas inexistentes**: `/tienda/<slug-que-no-existe>` muestra "no encontrada" pero responde HTTP 200, porque `notFound()` se llama dentro del `<Suspense>` (streaming con `cacheComponents`). Opción: validar el slug antes del streaming o en `src/proxy.ts`.
+- [ ] **Cerrar el modal antes de la confirmación**: si el comprador paga y cierra el modal antes de que llegue la confirmación, la orden se confirma igual en el siguiente `/api/verify`, pero el comprador ya no ve el comprobante y su carrito no se vacía. Opción: guardar el `orderId` pendiente en `localStorage` y retomarlo.
+- [x] **Página de inicio**: `/` ya es una portada mínima con acceso al panel (Paso 5).
+
+## Dashboard y asistente (Paso 5)
+
+- [ ] **Probar el panel con Supabase real**: registro, login, onboarding, alta/edición/borrado de productos, billetera y `/ventas` solo se probaron con tipos, build y redirecciones sin sesión. Falta recorrerlos con una cuenta real.
+- [ ] **Probar el asistente con una clave de IA real**: el cálculo de métricas se probó con datos falsos, pero no se llamó a Gemini ni a OpenAI. Comprobar que use las herramientas y no invente cifras.
+- [ ] **Configurar Auth en Supabase**: en *Authentication → URL Configuration*, poner la *Site URL* (`http://localhost:3000` en desarrollo) y agregar `http://localhost:3000/auth/callback` a las *Redirect URLs*. Para desarrollo se puede desactivar *Confirm email*.
+- [ ] **Costo del asistente**: `/api/chat` solo pide sesión; no limita cuántas preguntas hace cada usuario. Agregar un límite por usuario y día antes de producción.
+- [ ] **Zona horaria de las métricas**: "hoy" y las fechas de `/ventas` usan UTC. Para un comercio en Argentina, por ejemplo, "hoy" empieza a las 21:00 del día anterior. Opción: guardar la zona horaria de la tienda.
+- [ ] **Una tienda por usuario**: el MVP asume una sola tienda por dueño (toma la más antigua). El esquema permite varias.
+- [ ] **Imágenes de productos**: hoy se pega una URL externa. Opción: subirlas a Supabase Storage.
+- [ ] **Paginación de `/ventas`**: muestra las últimas 100 órdenes, sin filtros ni paginación.
+
+## Seguridad
+
+- [ ] **Límite de pedidos en `/api/checkout`**: es público y sin rate limiting, así que se puede llenar la base de órdenes basura. Opción: límite por IP (p. ej. Upstash o una tabla en Supabase).
+
+## Decisiones a confirmar
+
+- [ ] **Versión de `@solana/pay`**: se usa la 1.x (basada en `@solana/kit`) en lugar del stack de `idea.md` (`@solana/web3.js` v1 + `bignumber.js` + `@solana/spl-memo`). Si se prefiere el stack original, habría que volver a la 0.2.x (discontinuada) y adaptar `src/lib/solana.ts`.
