@@ -18,6 +18,17 @@ const TOOL_LABELS: Record<string, string> = {
   'tool-getLowStockProducts': 'Consultando inventario',
 };
 
+/** Muestra el mensaje del servidor (p. ej. límite de preguntas) si viene en JSON. */
+function errorMessage(error: Error): string {
+  try {
+    const body = JSON.parse(error.message) as { error?: { message?: string } };
+    if (body.error?.message) return body.error.message;
+  } catch {
+    // no es JSON
+  }
+  return 'Nex no pudo responder. Revisa que esté configurado e intenta de nuevo.';
+}
+
 export function AssistantChat() {
   const [input, setInput] = useState('');
   const { messages, sendMessage, status, stop, error } = useChat<AssistantUIMessage>();
@@ -41,7 +52,7 @@ export function AssistantChat() {
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <Bot className="size-10 text-violet-600" aria-hidden />
-            <p className="text-zinc-500">¿En qué te ayudo con tu tienda?</p>
+            <p className="text-zinc-500">Hola, soy Nex. ¿En qué te ayudo con tu tienda?</p>
             <div className="flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
@@ -107,12 +118,12 @@ export function AssistantChat() {
 
         {status === 'submitted' && (
           <div className="flex items-center gap-2 text-sm text-zinc-500">
-            <LoaderCircle className="size-4 animate-spin" aria-hidden /> Pensando…
+            <LoaderCircle className="size-4 animate-spin" aria-hidden /> Nex está pensando…
           </div>
         )}
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-            No se pudo obtener respuesta. Revisa que el asistente esté configurado e intenta de nuevo.
+            {errorMessage(error)}
           </p>
         )}
         <div ref={bottomRef} />
@@ -123,8 +134,11 @@ export function AssistantChat() {
           e.preventDefault();
           send(input);
         }}
-        className="flex gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800"
+        className="flex flex-wrap gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800"
       >
+        <p className="w-full text-xs text-zinc-500">
+          No compartas contraseñas, claves ni frases semilla: Nex las oculta automáticamente.
+        </p>
         <label htmlFor="chat-input" className="sr-only">
           Mensaje
         </label>
@@ -132,8 +146,9 @@ export function AssistantChat() {
           id="chat-input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Escribe tu pregunta…"
+          placeholder="Pregúntale a Nex…"
           autoComplete="off"
+          maxLength={1000}
           className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800"
         />
         {busy ? (

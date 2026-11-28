@@ -5,15 +5,15 @@ import { requireStore } from '@/lib/auth';
 
 import { AssistantChat } from './assistant-chat';
 
-export const metadata: Metadata = { title: 'Asistente IA · EMPRENDECHAIN' };
+export const metadata: Metadata = { title: 'Nex · EMPRENDECHAIN' };
 
 export default function AsistentePage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Asistente de ventas</h1>
+        <h1 className="text-2xl font-semibold">Nex</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Pregunta por tus ingresos, productos más vendidos o stock. Las cifras salen de tus datos reales.
+          Tu asistente de ventas. Pregúntale por tus ingresos, productos más vendidos o stock: las cifras salen de tus datos reales.
         </p>
       </div>
       <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />}>

@@ -8,7 +8,7 @@ const FEATURES = [
     title: 'Historial verificable',
     text: 'Cada venta guarda el hash SHA-256 de la orden en el Memo de la transacción.',
   },
-  { icon: Bot, title: 'Asistente de IA', text: 'Pregunta por tus ventas y stock; responde con tus datos reales.' },
+  { icon: Bot, title: 'Nex, tu asistente', text: 'Pregunta por tus ventas y stock; Nex responde con tus datos reales.' },
 ];
 
 export default function Home() {
