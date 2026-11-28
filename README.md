@@ -9,8 +9,8 @@ verificable**: el hash SHA-256 de la orden va en el Memo del pago y, además, un
 asistente de IA, ayuda al dueño a entender sus ventas y a los clientes a encontrar
 productos, sin exponer datos privados.
 
-- **Programa on-chain (Devnet):** `PROGRAM_ID_PENDIENTE`
-  — [ver en Solana Explorer](https://explorer.solana.com/address/PROGRAM_ID_PENDIENTE?cluster=devnet)
+- **Programa on-chain (Devnet):** `DFBRGnNprceRoALs1vSevLDZzafiYt1HrKmLCanUoLfK`
+  — [ver en Solana Explorer](https://explorer.solana.com/address/DFBRGnNprceRoALs1vSevLDZzafiYt1HrKmLCanUoLfK?cluster=devnet)
 - **Demo en vivo:** DEMO_URL_PENDIENTE
 - **Video demo (< 3 min):** VIDEO_URL_PENDIENTE
 - **Licencia:** MIT (código abierto)

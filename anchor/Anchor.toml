@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-emprendechain_receipts = "PROGRAM_ID_PENDIENTE"
+emprendechain_receipts = "DFBRGnNprceRoALs1vSevLDZzafiYt1HrKmLCanUoLfK"
 
 [provider]
 cluster = "devnet"
