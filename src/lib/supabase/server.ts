@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { connection } from 'next/server';
 
 import type { Database } from '@/types/database';
 
@@ -13,6 +14,9 @@ import { getSupabasePublicEnv } from './env';
  * En Next.js 16 `cookies()` es asíncrono.
  */
 export async function createClient() {
+  // supabase-js usa Date.now() al validar la sesión; con cacheComponents hay que
+  // marcar explícitamente el render como dinámico antes de usarlo.
+  await connection();
   const cookieStore = await cookies();
   const { url, anonKey } = getSupabasePublicEnv();
 
