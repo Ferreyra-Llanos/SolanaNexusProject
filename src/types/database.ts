@@ -50,6 +50,7 @@ export type Database = {
           name: string;
           slug: string;
           wallet_address: string | null;
+          cover_image_url: string | null;
           created_at: string;
         };
         Insert: {
@@ -58,6 +59,7 @@ export type Database = {
           name: string;
           slug: string;
           wallet_address?: string | null;
+          cover_image_url?: string | null;
           created_at?: string;
         };
         Update: {
@@ -66,6 +68,7 @@ export type Database = {
           name?: string;
           slug?: string;
           wallet_address?: string | null;
+          cover_image_url?: string | null;
           created_at?: string;
         };
         Relationships: [];

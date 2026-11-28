@@ -10,6 +10,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 import { OrderActions } from './order-actions';
 import { OrderVerify } from './order-verify';
+import { BrandHeader } from '../../brand-header';
 
 /**
  * Comprobante público del pedido: /pedido/<id>.
@@ -18,23 +19,14 @@ import { OrderVerify } from './order-verify';
  * y la página no se indexa en buscadores.
  */
 export const metadata: Metadata = {
-  title: 'Comprobante de pedido · EMPRENDECHAIN',
+  title: 'Comprobante de pedido · VERTICE',
   robots: { index: false, follow: false },
 };
 
 export default function OrderPage(props: PageProps<'/pedido/[id]'>) {
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 print:bg-white dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="border-b border-zinc-200 bg-white print:hidden dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <Link href="/" className="text-sm font-bold tracking-wide text-violet-600">
-            EMPRENDECHAIN
-          </Link>
-          <Link href="/mis-pedidos" className="text-sm text-zinc-600 hover:underline dark:text-zinc-400">
-            Mis pedidos
-          </Link>
-        </div>
-      </header>
+      <div className="print:hidden"><BrandHeader /></div>
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />}>
           <OrderContent params={props.params} />

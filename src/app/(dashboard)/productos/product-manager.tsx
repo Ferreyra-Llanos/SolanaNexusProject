@@ -1,9 +1,10 @@
 'use client';
 
 import { ImageOff, LoaderCircle, Pencil, Plus, Trash, X } from 'lucide-react';
-import { useActionState, useEffect, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 
 import { formatUsdc } from '@/lib/solana';
+import { STORE_IMAGE_ACCEPT, uploadStoreImage } from '@/lib/store-media-client';
 import type { Product } from '@/types/database';
 import { initialActionState } from '@/types/forms';
 
@@ -11,7 +12,7 @@ import { deleteProduct, saveProduct } from './actions';
 
 const LOW_STOCK = 5;
 
-export function ProductManager({ products, currency }: { products: Product[]; currency: string }) {
+export function ProductManager({ products, currency, storeId }: { products: Product[]; currency: string; storeId: string }) {
   // null = formulario cerrado, 'new' = crear, Product = editar
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -49,6 +50,7 @@ export function ProductManager({ products, currency }: { products: Product[]; cu
           key={editing === 'new' ? 'new' : editing.id}
           product={editing === 'new' ? null : editing}
           currency={currency}
+          storeId={storeId}
           onDone={() => setEditing(null)}
         />
       )}
@@ -117,21 +119,56 @@ const inputClass =
 function ProductForm({
   product,
   currency,
+  storeId,
   onDone,
 }: {
   product: Product | null;
   currency: string;
+  storeId: string;
   onDone: () => void;
 }) {
   const [state, action, pending] = useActionState(saveProduct, initialActionState);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const imageUrlInput = useRef<HTMLInputElement>(null);
+  const removeImageInput = useRef<HTMLInputElement>(null);
+  const continueSubmit = useRef(false);
 
   // Cerrar el formulario cuando se guardó bien.
   useEffect(() => {
     if (state.success) onDone();
   }, [state, onDone]);
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (continueSubmit.current) {
+      continueSubmit.current = false;
+      return;
+    }
+    const file = fileInput.current?.files?.[0];
+    if (!file) return;
+
+    event.preventDefault();
+    const form = event.currentTarget;
+    setUploadError(null);
+    setUploading(true);
+    const result = await uploadStoreImage(storeId, 'products', file);
+    if ('error' in result) {
+      setUploadError(result.error);
+      setUploading(false);
+      return;
+    }
+
+    if (imageUrlInput.current) imageUrlInput.current.value = result.url;
+    if (removeImageInput.current) removeImageInput.current.checked = false;
+    if (fileInput.current) fileInput.current.value = '';
+    continueSubmit.current = true;
+    form.requestSubmit();
+    setUploading(false);
+  }
+
   return (
-    <form action={action} className="grid gap-4 border-b border-zinc-200 bg-zinc-50 p-5 sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-950">
+    <form action={action} onSubmit={handleSubmit} className="grid gap-4 border-b border-zinc-200 bg-zinc-50 p-5 sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-950">
       <div className="flex items-center justify-between sm:col-span-2">
         <h3 className="font-medium">{product ? `Editar "${product.name}"` : 'Nuevo producto'}</h3>
         <button type="button" onClick={onDone} aria-label="Cancelar" className="rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">
@@ -189,33 +226,44 @@ function ProductForm({
         />
       </div>
       <div className="sm:col-span-2">
-        <label htmlFor="p-image" className="block text-sm font-medium">
-          URL de imagen <span className="font-normal text-zinc-500">(opcional)</span>
-        </label>
+        <label htmlFor="p-image" className="block text-sm font-medium">Imagen del producto <span className="font-normal text-zinc-500">(opcional)</span></label>
+        {product?.image_url && (
+          <div className="mt-2 flex items-center gap-3">
+            <div className="size-16 overflow-hidden rounded-lg bg-zinc-200 dark:bg-zinc-800">
+              {/* eslint-disable-next-line @next/next/no-img-element -- URLs antiguas y Storage público de Supabase */}
+              <img src={product.image_url} alt={`Imagen actual de ${product.name}`} className="size-full object-cover" />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+              <input ref={removeImageInput} type="checkbox" name="remove_image" value="true" /> Quitar imagen actual
+            </label>
+          </div>
+        )}
         <input
           id="p-image"
-          name="image_url"
-          type="url"
-          placeholder="https://…"
-          defaultValue={product?.image_url ?? ''}
+          ref={fileInput}
+          name="image_file"
+          type="file"
+          accept={STORE_IMAGE_ACCEPT}
           className={inputClass}
         />
+        <input ref={imageUrlInput} type="hidden" name="image_url" defaultValue={product?.image_url ?? ''} />
+        <p className="mt-1 text-xs text-zinc-500">JPG, PNG o WebP · máximo 5 MB. Se sube al almacenamiento de tu tienda.</p>
       </div>
 
-      {state.error && (
+      {(uploadError || state.error) && (
         <p role="alert" className="text-sm text-red-600 sm:col-span-2">
-          {state.error}
+          {uploadError ?? state.error}
         </p>
       )}
 
       <div className="flex gap-2 sm:col-span-2">
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || uploading}
           className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
         >
-          {pending && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-          {product ? 'Guardar cambios' : 'Crear producto'}
+          {(pending || uploading) && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+          {uploading ? 'Subiendo imagen…' : product ? 'Guardar cambios' : 'Crear producto'}
         </button>
         <button type="button" onClick={onDone} className="rounded-lg px-4 py-2 text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800">
           Cancelar

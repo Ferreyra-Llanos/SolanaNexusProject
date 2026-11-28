@@ -21,6 +21,13 @@ export const storeSchema = z.object({
   wallet_address: z.union([z.literal(''), walletSchema]).transform((v) => v || null),
 });
 
+export const storeCoverSchema = z
+  .union([
+    z.literal(''),
+    z.url({ protocol: /^https?$/, error: 'La imagen debe usar una URL pública http:// o https://' }),
+  ])
+  .transform((value) => value || null);
+
 export const productSchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio').max(160),
   description: z

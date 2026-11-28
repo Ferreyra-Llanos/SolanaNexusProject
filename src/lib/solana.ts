@@ -1,5 +1,5 @@
 /**
- * Utilidades de Solana Pay para EMPRENDECHAIN.
+ * Utilidades de Solana Pay para VERTICE.
  *
  * Usa @solana/pay 1.x, que está construido sobre @solana/kit (la versión 1.x ya
  * no depende de @solana/web3.js v1 ni de bignumber.js).

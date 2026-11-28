@@ -15,15 +15,15 @@ import { DashboardNav } from './dashboard-nav';
 export default function DashboardLayout({ children }: LayoutProps<'/'>) {
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <header className="border-b border-white/10 bg-[#24105b] text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-4">
-            <Link href="/productos" className="text-sm font-bold tracking-wide text-violet-600">
-              EMPRENDECHAIN
+            <Link href="/" className="text-2xl font-black tracking-tight text-[#ff9a2f]">
+              VERTICE
             </Link>
             <DashboardNav />
           </div>
-          <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />}>
+          <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-full bg-white/10" />}>
             <UserMenu />
           </Suspense>
         </div>
@@ -40,18 +40,18 @@ async function UserMenu() {
       <Link
         href={`/tienda/${store.slug}`}
         target="_blank"
-        className="inline-flex items-center gap-1 text-violet-600 hover:underline"
+        className="inline-flex items-center gap-1 text-white/90 hover:text-[#ffb45e] hover:underline"
       >
         Ver mi tienda <ExternalLink className="size-3.5" aria-hidden />
       </Link>
-      <span className="hidden max-w-48 truncate text-zinc-500 sm:inline" title={user.email}>
+      <span className="hidden max-w-48 truncate text-white/60 sm:inline" title={user.email}>
         {user.email}
       </span>
       <form action={signOut}>
         <button
           type="submit"
           aria-label="Cerrar sesión"
-          className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
         >
           <LogOut className="size-4" />
         </button>

@@ -5,7 +5,7 @@ import { requireStore } from '@/lib/auth';
 
 import { AssistantChat } from './assistant-chat';
 
-export const metadata: Metadata = { title: 'Nex · EMPRENDECHAIN' };
+export const metadata: Metadata = { title: 'Nex · VERTICE' };
 
 export default function AsistentePage() {
   return (

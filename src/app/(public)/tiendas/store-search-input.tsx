@@ -1,0 +1,36 @@
+'use client';
+
+import { Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { STORE_SEARCH_EVENT, syncStoreSearch } from './store-search';
+
+export function StoreSearchInput() {
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const handleSearch = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === 'string') setQuery(event.detail);
+    };
+    window.addEventListener(STORE_SEARCH_EVENT, handleSearch);
+    return () => window.removeEventListener(STORE_SEARCH_EVENT, handleSearch);
+  }, []);
+
+  return (
+    <div className="relative min-w-56 flex-1 sm:max-w-md">
+      <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#24105b]" aria-hidden />
+      <label htmlFor="store-search-top" className="sr-only">Buscar tiendas</label>
+      <input
+        id="store-search-top"
+        type="search"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          syncStoreSearch(event.target.value);
+        }}
+        placeholder="Busca una tienda o emprendimiento"
+        className="w-full rounded-full border border-white/70 bg-white py-2.5 pr-4 pl-11 text-sm text-[#211541] shadow-inner outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-[#ff9a2f]"
+      />
+    </div>
+  );
+}

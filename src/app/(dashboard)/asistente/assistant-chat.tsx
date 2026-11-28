@@ -51,6 +51,10 @@ export function AssistantChat() {
 
   return (
     <div className="flex h-[70vh] flex-col rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex items-center gap-3 rounded-t-xl bg-[#24105b] px-5 py-4 text-white">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-white/10 text-[#ffaf55]"><Bot className="size-5" aria-hidden /></span>
+        <div><p className="font-bold">Nex</p><p className="text-xs text-white/65">Tu asistente de ventas</p></div>
+      </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">

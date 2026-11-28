@@ -23,8 +23,8 @@ export function DashboardNav() {
             aria-current={active ? 'page' : undefined}
             className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
               active
-                ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
-                : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                ? 'bg-[#ff9a2f] text-[#24105b]'
+                : 'text-white/75 hover:bg-white/10 hover:text-white'
             }`}
           >
             <Icon className="size-4" aria-hidden />

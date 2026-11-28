@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 
 import { createClient, type PostgrestError } from '@supabase/supabase-js';
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 7;
 const ENV_FILE = '.env.local';
 
 if (!existsSync(ENV_FILE)) {
@@ -91,17 +91,22 @@ for (const table of ['stores', 'products', 'orders'] as const) {
   else ok(`Tabla ${table}`);
 }
 
-const columns: [string, string][] = [
-  ['recipient_address', 'v2'],
-  ['customer_ref', 'v4'],
-  ['receipt_address', 'v5'],
-  ['receipt_signature', 'v5'],
+const columns: [table: 'stores' | 'orders', column: string, version: string][] = [
+  ['stores', 'cover_image_url', 'v6'],
+  ['orders', 'recipient_address', 'v2'],
+  ['orders', 'customer_ref', 'v4'],
+  ['orders', 'receipt_address', 'v5'],
+  ['orders', 'receipt_signature', 'v5'],
 ];
-for (const [column, version] of columns) {
-  const { error } = await admin.from('orders').select(column).limit(1);
-  if (error) fail(`Columna orders.${column} (${version}): ${explain(error)}`, RUN_SCHEMA);
-  else ok(`Columna orders.${column}`);
+for (const [table, column, version] of columns) {
+  const { error } = await admin.from(table).select(column).limit(1);
+  if (error) fail(`Columna ${table}.${column} (${version}): ${explain(error)}`, RUN_SCHEMA);
+  else ok(`Columna ${table}.${column}`);
 }
+
+const { data: mediaBucket, error: mediaBucketError } = await admin.storage.getBucket('vertice-store-media');
+if (mediaBucketError || !mediaBucket) fail('Bucket de imágenes Vertice', RUN_SCHEMA);
+else ok('Bucket público de imágenes Vertice');
 
 const { error: rpcError } = await admin.rpc('mark_order_paid', {
   p_order_id: '00000000-0000-4000-8000-000000000000',

@@ -14,7 +14,7 @@ const getStoreBySlug = cache(async (slug: string) => {
 
   const { data: store, error } = await supabase
     .from('stores')
-    .select('id, name, slug, wallet_address')
+    .select('id, name, slug, wallet_address, cover_image_url')
     .eq('slug', slug)
     .maybeSingle();
   if (error) throw error;
@@ -33,9 +33,9 @@ const getStoreBySlug = cache(async (slug: string) => {
 export async function generateMetadata(props: PageProps<'/tienda/[slug]'>): Promise<Metadata> {
   const { slug } = await props.params;
   const data = await getStoreBySlug(slug);
-  if (!data) return { title: 'Tienda no encontrada · EMPRENDECHAIN' };
+  if (!data) return { title: 'Tienda no encontrada · VERTICE' };
   return {
-    title: `${data.store.name} · EMPRENDECHAIN`,
+    title: `${data.store.name} · VERTICE`,
     description: `Catálogo de ${data.store.name}. Pagos con Solana Pay verificables on-chain.`,
   };
 }
@@ -65,6 +65,7 @@ async function StoreContent({ params }: { params: PageProps<'/tienda/[slug]'>['p
           id: data.store.id,
           name: data.store.name,
           slug: data.store.slug,
+          coverImageUrl: data.store.cover_image_url,
           acceptsPayments: Boolean(data.store.wallet_address),
         }}
         products={data.products}

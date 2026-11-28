@@ -9,7 +9,6 @@ import {
   ReceiptText,
   ShieldCheck,
   ShoppingCart,
-  Store,
   Trash,
   X,
 } from 'lucide-react';
@@ -27,7 +26,7 @@ import { PaymentModal } from './payment-modal';
 type CatalogProduct = Pick<Product, 'id' | 'name' | 'description' | 'price_usdc' | 'stock' | 'image_url'>;
 
 interface StoreFrontProps {
-  store: { id: string; name: string; slug: string; acceptsPayments: boolean };
+  store: { id: string; name: string; slug: string; coverImageUrl: string | null; acceptsPayments: boolean };
   products: CatalogProduct[];
   currency: 'USDC' | 'SOL';
 }
@@ -106,23 +105,24 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/90">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#24105b]/95 text-white shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/tiendas"
               aria-label="Volver a todas las tiendas"
-              className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="rounded-lg p-1 text-white/75 hover:bg-white/10 hover:text-white"
             >
               <ArrowLeft className="size-5" />
             </Link>
-            <Store className="size-6 shrink-0 text-violet-600" aria-hidden />
-            <h1 className="truncate text-lg font-semibold">{store.name}</h1>
+            <Link href="/tiendas" className="shrink-0 text-xl font-black tracking-tight text-[#ff9a2f]">VERTICE</Link>
+            <span className="text-white/35">/</span>
+            <h1 className="truncate text-base font-semibold sm:text-lg">{store.name}</h1>
           </div>
           <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/mis-pedidos"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white"
           >
             <ReceiptText className="size-4" aria-hidden />
             <span className="hidden sm:inline">Mis pedidos</span>
@@ -130,23 +130,34 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="relative inline-flex items-center gap-2 rounded-full bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+            className="relative inline-flex items-center gap-2 rounded-full bg-[#ff9a2f] px-4 py-2 text-sm font-bold text-[#24105b] hover:bg-[#ffb45e]"
           >
             <ShoppingCart className="size-4" aria-hidden />
             <span>Carrito</span>
             {itemCount > 0 && (
-              <span className="rounded-full bg-white px-2 text-xs font-semibold text-violet-700">{itemCount}</span>
+              <span className="rounded-full bg-[#24105b] px-2 text-xs font-semibold text-white">{itemCount}</span>
             )}
           </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <p className="mb-6 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-          <ShieldCheck className="size-4 text-emerald-600" aria-hidden />
-          Pagos en {currency} con Solana Pay (Devnet). Cada venta queda registrada on-chain con un hash verificable.
-        </p>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <section className="relative mb-7 overflow-hidden rounded-[1.8rem] bg-[linear-gradient(135deg,#ffad57,#ffe4c7_58%,#fffdfb)] px-6 py-8 sm:px-10 sm:py-10">
+          {store.coverImageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- imagen pública de portada de Supabase Storage
+            <img src={store.coverImageUrl} alt="" className="absolute inset-0 z-0 size-full object-cover" />
+          )}
+          {store.coverImageUrl && <div className="absolute inset-0 z-10 bg-gradient-to-r from-[#24105b]/85 via-[#24105b]/55 to-transparent" />}
+          <div className={`relative z-20 max-w-2xl ${store.coverImageUrl ? 'text-white' : 'text-[#24105b]'}`}>
+            <p className={`text-xs font-bold uppercase tracking-[0.18em] ${store.coverImageUrl ? 'text-[#ffd39e]' : 'text-[#f36f0b]'}`}>Tienda de la comunidad</p>
+            <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">{store.name}</h2>
+            <p className={`mt-3 flex items-center gap-2 text-sm ${store.coverImageUrl ? 'text-white/85' : 'text-[#44375d]'}`}>
+              <ShieldCheck className="size-4 text-[#ff9a2f]" aria-hidden />
+              Pagos en {currency} con Solana Pay · operaciones verificables en Solana.
+            </p>
+          </div>
+        </section>
 
         {!store.acceptsPayments && (
           <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
@@ -164,7 +175,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
               return (
                 <li
                   key={product.id}
-                  className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#24105b]/10 bg-white shadow-sm transition hover:-translate-y-1 hover:border-[#f36f0b]/35 hover:shadow-xl hover:shadow-[#24105b]/10"
                 >
                   <div className="flex aspect-[4/3] items-center justify-center bg-zinc-100 dark:bg-zinc-800">
                     {product.image_url ? (
@@ -181,7 +192,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                     )}
                     <div className="mt-auto flex items-end justify-between pt-2">
                       <div>
-                        <p className="text-lg font-semibold">
+                        <p className="text-lg font-bold text-[#24105b]">
                           {formatUsdc(product.price_usdc)} <span className="text-sm font-normal">{currency}</span>
                         </p>
                         <p className={`text-xs ${soldOut ? 'text-red-600' : 'text-zinc-500'}`}>
@@ -202,7 +213,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                           type="button"
                           disabled={soldOut || !store.acceptsPayments}
                           onClick={() => setQuantity(product.id, 1)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#24105b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#392078] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Plus className="size-4" aria-hidden /> Agregar
                         </button>

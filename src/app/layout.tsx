@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EMPRENDECHAIN",
+  title: "VERTICE",
   description: "Catálogo digital y cobros con Solana Pay verificables on-chain para emprendedores y pymes.",
 };
 

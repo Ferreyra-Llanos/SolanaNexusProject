@@ -1,11 +1,11 @@
-# Pendientes de EMPRENDECHAIN
+# Pendientes de VERTICE
 
 Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se resuelva.
 
 ## Configuración y pruebas
 
 - [ ] **Crear `.env.local`** a partir de `.env.example`, con las claves reales de Supabase (y la de IA para el Paso 5).
-- [ ] **Ejecutar `supabase/schema.sql`** en Supabase. Si ya se había ejecutado una versión anterior, volver a ejecutarlo para que agregue `orders.recipient_address`.
+- [ ] **Ejecutar `supabase/schema.sql` versión 7** en Supabase. Si ya se había ejecutado una versión anterior, volver a ejecutarlo para agregar `orders.recipient_address`, `stores.cover_image_url` y el bucket de imágenes con sus políticas.
 - [x] **Probar el flujo completo en Devnet**: hecho el 28/11/2026 con Phantom en el celular (orden pagada, con firma y cliente anónimo).
 - [ ] **Regenerar `src/types/database.ts`** con `npx supabase gen types typescript --project-id <ref>` cuando el proyecto esté enlazado. Hoy está escrito a mano.
 
@@ -22,7 +22,7 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [ ] **Cerrar el modal antes de la confirmación**: si el comprador paga y cierra el modal antes de que llegue la confirmación, la orden se confirma igual en el siguiente `/api/verify`, pero el comprador ya no ve el comprobante y su carrito no se vacía. Opción: guardar el `orderId` pendiente en `localStorage` y retomarlo.
 - [x] **Página de inicio**: `/` ya es una portada mínima con acceso al panel (Paso 5).
 - [x] **Directorio de tiendas**: `/tiendas` lista todas las tiendas con buscador.
-- [ ] **Mejoras del directorio**: el buscador filtra solo por nombre, en el navegador y sobre un máximo de 500 tiendas. Aparecen también tiendas sin productos o sin billetera (marcadas con "Aún no acepta pagos"). Más adelante: búsqueda en el servidor, paginación, categorías y una imagen o logo por tienda.
+- [ ] **Mejoras del directorio**: el buscador filtra solo por nombre, en el navegador y sobre un máximo de 500 tiendas. Aparecen también tiendas sin productos o sin billetera (marcadas con "Aún no acepta pagos"). Más adelante: búsqueda en el servidor, paginación y categorías.
 
 ## Dashboard y asistente (Paso 5)
 
@@ -32,7 +32,7 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [ ] **Costo del asistente**: `/api/chat` solo pide sesión; no limita cuántas preguntas hace cada usuario. Agregar un límite por usuario y día antes de producción.
 - [ ] **Zona horaria de las métricas**: "hoy" y las fechas de `/ventas` usan UTC. Para un comercio en Argentina, por ejemplo, "hoy" empieza a las 21:00 del día anterior. Opción: guardar la zona horaria de la tienda.
 - [ ] **Una tienda por usuario**: el MVP asume una sola tienda por dueño (toma la más antigua). El esquema permite varias.
-- [ ] **Imágenes de productos**: hoy se pega una URL externa. Opción: subirlas a Supabase Storage.
+- [x] **Imágenes de tienda y productos en Supabase Storage**: carga JPG, PNG o WebP de hasta 5 MB; bucket público y escritura/borrado restringidos por RLS al dueño de la tienda.
 - [ ] **Paginación de `/ventas`**: muestra las últimas 100 órdenes, sin filtros ni paginación.
 
 ## Pruebas automáticas (Fase 0)

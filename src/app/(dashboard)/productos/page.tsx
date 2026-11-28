@@ -5,9 +5,10 @@ import { requireStore } from '@/lib/auth';
 import { getPaymentCurrency } from '@/lib/solana';
 
 import { ProductManager } from './product-manager';
+import { StoreCoverForm } from './store-cover-form';
 import { WalletForm } from './wallet-form';
 
-export const metadata: Metadata = { title: 'Productos · EMPRENDECHAIN' };
+export const metadata: Metadata = { title: 'Productos · VERTICE' };
 
 export default function ProductosPage() {
   return (
@@ -31,8 +32,9 @@ async function ProductosContent() {
 
   return (
     <>
+      <StoreCoverForm currentCover={store.cover_image_url} storeId={store.id} />
       <WalletForm currentWallet={store.wallet_address} />
-      <ProductManager products={products} currency={getPaymentCurrency()} />
+      <ProductManager products={products} currency={getPaymentCurrency()} storeId={store.id} />
     </>
   );
 }

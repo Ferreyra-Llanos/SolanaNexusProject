@@ -18,7 +18,7 @@ export function buildPurchasesMessage({
   issuedAt: string;
 }): string {
   return [
-    'EMPRENDECHAIN: confirma que esta billetera es tuya para ver tus compras.',
+    'VERTICE: confirma que esta billetera es tuya para ver tus compras.',
     '',
     `Billetera: ${address}`,
     `Sitio: ${host}`,

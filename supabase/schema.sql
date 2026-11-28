@@ -1,6 +1,6 @@
 -- =============================================================================
--- EMPRENDECHAIN - Esquema de base de datos (Supabase / PostgreSQL)
--- VERSIÓN 5
+-- VERTICE - Esquema de base de datos (Supabase / PostgreSQL)
+-- VERSIÓN 7
 --
 -- Ejecutar COMPLETO en: Supabase Dashboard -> SQL Editor -> New query -> Run.
 -- Es re-ejecutable: se puede correr cuantas veces haga falta, sobre una base
@@ -9,6 +9,9 @@
 -- Para revisar si tu base está al día: npm run db:check
 --
 -- Novedades:
+--   v7: bucket público vertice-store-media (JPG/PNG/WebP hasta 5 MiB) y
+--       políticas de carga/borrado por dueño y carpeta de tienda.
+--   v6: stores.cover_image_url (portada configurable de la tienda).
 --   v5: orders.receipt_address y orders.receipt_signature (recibo on-chain del
 --       programa emprendechain_receipts). Requiere RECEIPTS_PROGRAM_ID y
 --       RECEIPTS_AUTHORITY_SECRET en .env.local para registrar recibos.
@@ -25,6 +28,23 @@
 create extension if not exists "pgcrypto";  -- gen_random_uuid()
 
 -- -----------------------------------------------------------------------------
+-- Almacenamiento público de imágenes (lectura pública, escritura por dueño)
+-- -----------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'vertice-store-media',
+  'vertice-store-media',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp']::text[]
+)
+on conflict (id) do update
+set name = excluded.name,
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+-- -----------------------------------------------------------------------------
 -- 1. stores
 -- -----------------------------------------------------------------------------
 create table if not exists public.stores (
@@ -36,8 +56,20 @@ create table if not exists public.stores (
   -- Dirección pública Solana (base58, 32-44 chars). Nullable hasta que el
   -- emprendedor la configure en el dashboard.
   wallet_address  text check (wallet_address is null or wallet_address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'),
+  cover_image_url text,
   created_at      timestamptz not null default now()
 );
+
+-- Migración v6: portada opcional para las tarjetas del directorio público.
+alter table public.stores add column if not exists cover_image_url text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'stores_cover_image_url_http') then
+    alter table public.stores
+      add constraint stores_cover_image_url_http
+      check (cover_image_url is null or cover_image_url ~* '^https?://');
+  end if;
+end $$;
 
 create index if not exists stores_owner_id_idx on public.stores (owner_id);
 
@@ -206,6 +238,52 @@ create policy "orders_owner_read" on public.orders
   for select to authenticated
   using (exists (select 1 from public.stores s
                  where s.id = store_id and s.owner_id = (select auth.uid())));
+
+-- ---- storage.objects: imágenes públicas, escritura limitada a su comercio ----
+drop policy if exists "vertice_store_media_owner_insert" on storage.objects;
+drop policy if exists "vertice_store_media_owner_update" on storage.objects;
+drop policy if exists "vertice_store_media_owner_delete" on storage.objects;
+
+create policy "vertice_store_media_owner_insert" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'vertice-store-media'
+    and exists (
+      select 1 from public.stores s
+      where s.id::text = (storage.foldername(storage.objects.name))[1]
+        and s.owner_id = (select auth.uid())
+    )
+  );
+
+create policy "vertice_store_media_owner_update" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'vertice-store-media'
+    and exists (
+      select 1 from public.stores s
+      where s.id::text = (storage.foldername(storage.objects.name))[1]
+        and s.owner_id = (select auth.uid())
+    )
+  )
+  with check (
+    bucket_id = 'vertice-store-media'
+    and exists (
+      select 1 from public.stores s
+      where s.id::text = (storage.foldername(storage.objects.name))[1]
+        and s.owner_id = (select auth.uid())
+    )
+  );
+
+create policy "vertice_store_media_owner_delete" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'vertice-store-media'
+    and exists (
+      select 1 from public.stores s
+      where s.id::text = (storage.foldername(storage.objects.name))[1]
+        and s.owner_id = (select auth.uid())
+    )
+  );
 
 -- =============================================================================
 -- RPC: confirmar pago de forma atómica e idempotente

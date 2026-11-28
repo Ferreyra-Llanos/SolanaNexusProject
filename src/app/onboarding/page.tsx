@@ -6,13 +6,13 @@ import { getOwnerStore, requireUser } from '@/lib/auth';
 
 import { OnboardingForm } from './onboarding-form';
 
-export const metadata: Metadata = { title: 'Crea tu tienda · EMPRENDECHAIN' };
+export const metadata: Metadata = { title: 'Crea tu tienda · VERTICE' };
 
 export default function OnboardingPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <p className="text-sm font-bold tracking-wide text-violet-600">EMPRENDECHAIN</p>
+    <main className="flex min-h-screen items-center justify-center bg-[linear-gradient(180deg,#ffad57_0%,#fff4e8_34%,#fffdfb_100%)] px-4 py-10">
+      <div className="w-full max-w-md rounded-[1.8rem] border border-white/80 bg-white p-8 shadow-2xl shadow-[#24105b]/10">
+        <p className="text-3xl font-black tracking-tight text-[#f36f0b]">VERTICE</p>
         <h1 className="mt-2 mb-6 text-2xl font-semibold">Crea tu tienda</h1>
         <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />}>
           <OnboardingGate />

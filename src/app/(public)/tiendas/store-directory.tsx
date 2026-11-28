@@ -1,69 +1,144 @@
 'use client';
 
-import { Search, Store } from 'lucide-react';
+import { ArrowUpRight, Check, Search, ShoppingBag, Store, WalletCards } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+import { STORE_SEARCH_EVENT, syncStoreSearch } from './store-search';
 
 export interface DirectoryStore {
   name: string;
   slug: string;
+  coverImageUrl: string | null;
   acceptsPayments: boolean;
   productCount: number;
 }
+
+type Filter = 'all' | 'payments' | 'products';
 
 /** Quita acentos y pasa a minúsculas para que "cafe" encuentre "Café". */
 function normalize(text: string) {
   return text
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 }
 
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'Todas las tiendas' },
+  { id: 'payments', label: 'Aceptan pagos' },
+  { id: 'products', label: 'Con productos' },
+];
+
 export function StoreDirectory({ stores }: { stores: DirectoryStore[] }) {
   const [query, setQuery] = useState('');
-  const q = normalize(query.trim());
-  const filtered = q ? stores.filter((s) => normalize(`${s.name} ${s.slug}`).includes(q)) : stores;
+  const [filter, setFilter] = useState<Filter>('all');
+  useEffect(() => {
+    const handleSearch = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === 'string') setQuery(event.detail);
+    };
+    window.addEventListener(STORE_SEARCH_EVENT, handleSearch);
+    return () => window.removeEventListener(STORE_SEARCH_EVENT, handleSearch);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = normalize(query.trim());
+    return stores.filter((store) => {
+      const matchesQuery = !q || normalize(`${store.name} ${store.slug}`).includes(q);
+      const matchesFilter = filter === 'all' || (filter === 'payments' ? store.acceptsPayments : store.productCount > 0);
+      return matchesQuery && matchesFilter;
+    });
+  }, [filter, query, stores]);
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-        <label htmlFor="store-search" className="sr-only">
-          Buscar tiendas
-        </label>
-        <input
-          id="store-search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por nombre…"
-          className="w-full rounded-lg border border-zinc-300 bg-white py-2.5 pr-3 pl-9 dark:border-zinc-700 dark:bg-zinc-900"
-        />
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 rounded-[1.7rem] bg-[#24105b] p-4 text-white shadow-xl shadow-[#24105b]/10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="relative w-full sm:max-w-md">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#51456e]" aria-hidden />
+          <label htmlFor="store-search" className="sr-only">Buscar tiendas</label>
+          <input
+            id="store-search"
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              syncStoreSearch(event.target.value);
+            }}
+            placeholder="Busca por nombre de tienda..."
+            className="w-full rounded-full border border-white/70 bg-white py-3 pr-4 pl-11 text-sm text-[#211541] outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-[#ff9a2f]"
+          />
+        </div>
+        <p className="text-sm text-white/75" aria-live="polite">
+          <span className="font-bold text-white">{filtered.length}</span> {filtered.length === 1 ? 'tienda' : 'tiendas'} para descubrir
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2" aria-label="Filtrar tiendas">
+        {FILTERS.map(({ id, label }) => {
+          const active = filter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(id)}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${active ? 'bg-[#24105b] text-white shadow-md' : 'border border-[#24105b]/15 bg-white text-[#38265e] hover:border-[#f36f0b]/50 hover:bg-[#fff8ef]'}`}
+            >
+              {active && <Check className="size-3.5" aria-hidden />}{label}
+            </button>
+          );
+        })}
       </div>
 
       {stores.length === 0 ? (
-        <p className="py-16 text-center text-zinc-500">Todavía no hay tiendas publicadas.</p>
+        <div className="rounded-[1.7rem] border border-dashed border-[#24105b]/20 bg-white px-6 py-16 text-center">
+          <Store className="mx-auto size-10 text-[#f36f0b]" aria-hidden />
+          <h3 className="mt-4 text-lg font-bold text-[#24105b]">Pronto habrá nuevas tiendas</h3>
+          <p className="mt-1 text-sm text-zinc-600">Todavía no hay tiendas publicadas en el directorio.</p>
+          <Link href="/login" className="mt-5 inline-flex rounded-full bg-[#24105b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#392078]">Crea la primera tienda</Link>
+        </div>
       ) : filtered.length === 0 ? (
-        <p className="py-16 text-center text-zinc-500">Ninguna tienda coincide con “{query}”.</p>
+        <div className="rounded-[1.7rem] border border-dashed border-[#24105b]/20 bg-white px-6 py-14 text-center">
+          <Search className="mx-auto size-8 text-[#f36f0b]" aria-hidden />
+          <p className="mt-3 font-semibold text-[#24105b]">No encontramos tiendas con esos filtros</p>
+          <p className="mt-1 text-sm text-zinc-600">Prueba otro nombre o cambia el filtro.</p>
+          <button type="button" onClick={() => { setQuery(''); syncStoreSearch(''); setFilter('all'); }} className="mt-4 text-sm font-semibold text-[#6d42a4] underline underline-offset-4">Limpiar búsqueda</button>
+        </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((store) => (
+        <ul id="store-results" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((store, index) => (
             <li key={store.slug}>
               <Link
                 href={`/tienda/${store.slug}`}
-                className="flex h-full items-center gap-4 rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-violet-400 hover:shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-violet-600"
+                className="group flex h-full min-h-56 flex-col overflow-hidden rounded-2xl border border-[#24105b]/10 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#f36f0b]/40 hover:shadow-xl hover:shadow-[#24105b]/10"
               >
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-violet-100 text-lg font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                  {store.name.trim().charAt(0).toUpperCase() || <Store className="size-5" aria-hidden />}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{store.name}</p>
-                  <p className="text-sm text-zinc-500">
-                    {store.productCount} {store.productCount === 1 ? 'producto' : 'productos'}
-                  </p>
-                  {!store.acceptsPayments && (
-                    <p className="mt-1 text-xs text-amber-600">Aún no acepta pagos</p>
+                <div className={`relative flex h-36 items-center justify-center overflow-hidden ${index % 3 === 0 ? 'bg-[linear-gradient(135deg,#ffe0ba,#ffad57)]' : index % 3 === 1 ? 'bg-[linear-gradient(135deg,#eee5ff,#c8b2f5)]' : 'bg-[linear-gradient(135deg,#e1f4ee,#a8dfce)]'}`}>
+                  {store.coverImageUrl ? (
+                    <Image src={store.coverImageUrl} alt="" fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition duration-300 group-hover:scale-105" />
+                  ) : (
+                    <>
+                      <div className="absolute -right-4 -top-10 size-36 rounded-full border-[18px] border-white/25" />
+                      <span className="flex size-[4.5rem] items-center justify-center rounded-[1.5rem] border-4 border-white/80 bg-[#24105b] text-3xl font-black text-white shadow-lg transition group-hover:rotate-[-5deg]">
+                        {store.name.trim().charAt(0).toLocaleUpperCase() || <Store className="size-8" aria-hidden />}
+                      </span>
+                    </>
                   )}
+                  <span className="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#38265e] shadow-sm">
+                    <ShoppingBag className="size-3" aria-hidden /> {store.productCount} {store.productCount === 1 ? 'producto' : 'productos'}
+                  </span>
+                </div>
+                <div className="flex flex-1 items-start justify-between gap-3 p-5">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-lg font-bold text-[#24105b] group-hover:text-[#6d42a4]">{store.name}</h3>
+                    <p className="mt-1 truncate text-sm text-zinc-500">/{store.slug}</p>
+                    <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${store.acceptsPayments ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {store.acceptsPayments ? <><WalletCards className="size-3.5" aria-hidden /> Acepta pagos con wallet</> : 'Aún no acepta pagos'}
+                    </p>
+                  </div>
+                  <span className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f5f0fb] text-[#38265e] transition group-hover:bg-[#24105b] group-hover:text-white">
+                    <ArrowUpRight className="size-4" aria-hidden />
+                  </span>
                 </div>
               </Link>
             </li>

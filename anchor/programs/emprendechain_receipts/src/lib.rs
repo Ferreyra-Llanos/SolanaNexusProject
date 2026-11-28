@@ -1,6 +1,6 @@
-//! EmprendeChain Receipts
+//! Vertice Receipts
 //!
-//! Registro on-chain de recibos de venta para EMPRENDECHAIN.
+//! Registro on-chain de recibos de venta para VERTICE.
 //!
 //! Cada venta pagada con Solana Pay se confirma en el servidor (destinatario,
 //! monto, token, referencia y memo con el hash SHA-256 de la orden). Después, el
@@ -11,7 +11,7 @@
 //!   - qué transacción de pago la respalda,
 //!   - y que nadie la registró dos veces (la PDA es única por orden).
 //!
-//! Solo la autoridad configurada (el servidor de EMPRENDECHAIN) puede registrar
+//! Solo la autoridad configurada (el servidor de VERTICE) puede registrar
 //! recibos, para que nadie publique recibos falsos a nombre de una tienda.
 
 use anchor_lang::prelude::*;

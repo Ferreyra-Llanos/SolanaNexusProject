@@ -83,7 +83,7 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
       </h2>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
         Tu navegador recalcula el hash del pedido y lo comprueba directamente en la blockchain de Solana, sin depender
-        de la tienda ni de EMPRENDECHAIN.
+        de la tienda ni de VERTICE.
       </p>
 
       {checks && (

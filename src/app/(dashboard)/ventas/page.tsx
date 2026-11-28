@@ -14,7 +14,7 @@ import { CustomerInsights } from './customer-insights';
 import { InventoryHealth, KpiRow, ProductRanking } from './insights';
 import { SalesTimeCharts } from './sales-time-charts';
 
-export const metadata: Metadata = { title: 'Ventas · EMPRENDECHAIN' };
+export const metadata: Metadata = { title: 'Ventas · VERTICE' };
 
 const MAX_ORDERS = 100;
 const DEFAULT_RANGE: DashboardRange = 30;
@@ -169,7 +169,7 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
                       rel="noopener noreferrer"
                       className="mt-1 ml-0 flex w-fit items-center gap-1 text-sm font-medium text-emerald-600 hover:underline sm:mt-3 sm:ml-4 sm:inline-flex"
                     >
-                      Recibo on-chain (programa EmprendeChain) <ExternalLink className="size-3.5" aria-hidden />
+                      Recibo on-chain (programa de recibos) <ExternalLink className="size-3.5" aria-hidden />
                     </a>
                   )}
                 </li>
