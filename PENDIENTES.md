@@ -46,6 +46,8 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 ## Seguridad
 
+- [ ] **Límite de preguntas de Nex en memoria**: `checkRateLimit` (`src/lib/ai-privacy.ts`) guarda los contadores en la memoria del proceso. Sirve con un solo servidor, pero en Vercel u otro hosting con varias instancias cada una tiene su propio contador, y además se reinicia con cada despliegue, así que el límite real puede ser varias veces mayor. Opción: guardar los contadores en una tabla de Supabase (con una función que cuente y registre en un solo paso) o usar Upstash Redis.
+
 - [ ] **Límite de pedidos en `/api/checkout`**: es público y sin rate limiting, así que se puede llenar la base de órdenes basura. Opción: límite por IP (p. ej. Upstash o una tabla en Supabase).
 
 ## Decisiones a confirmar
