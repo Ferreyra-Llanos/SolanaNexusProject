@@ -1,0 +1,292 @@
+import { ArrowDownRight, ArrowUpRight, CircleExclamationPoint, Minus, PackageX, TriangleExclamationPoint } from 'lucide-react';
+
+import type { SalesDashboard } from '@/lib/analytics';
+import { formatUsdc, fromMicroUnits, toMicroUnits } from '@/lib/solana';
+
+/* ---------------------------------------------------------------------------
+ * KPIs con comparación contra el período anterior
+ * ------------------------------------------------------------------------- */
+
+type Delta =
+  | { kind: 'none' } // sin datos en el período anterior
+  | { kind: 'flat' }
+  | { kind: 'change'; up: boolean; text: string };
+
+function percentDelta(current: number, previous: number): Delta {
+  if (previous === 0) return current === 0 ? { kind: 'flat' } : { kind: 'none' };
+  const pct = ((current - previous) / previous) * 100;
+  if (Math.abs(pct) < 0.5) return { kind: 'flat' };
+  return { kind: 'change', up: pct > 0, text: `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(0)} %` };
+}
+
+function pointsDelta(current: number | null, previous: number | null): Delta {
+  if (current === null || previous === null) return { kind: 'none' };
+  const pts = (current - previous) * 100;
+  if (Math.abs(pts) < 0.5) return { kind: 'flat' };
+  return { kind: 'change', up: pts > 0, text: `${pts > 0 ? '+' : '−'}${Math.abs(pts).toFixed(0)} pp` };
+}
+
+/** "8.967391" -> "8.970000": redondeo exacto a 2 decimales (centavos) para mostrar. */
+function roundTo2(amount: string) {
+  const micro = toMicroUnits(amount);
+  const unit = 10_000n; // 0.01 en micro-unidades
+  return fromMicroUnits(((micro + unit / 2n) / unit) * unit);
+}
+
+function rate(paid: number, created: number) {
+  return created > 0 ? paid / created : null;
+}
+
+function DeltaBadge({ delta, periodText }: { delta: Delta; periodText: string }) {
+  if (delta.kind === 'none') {
+    return <p className="mt-1 text-xs text-zinc-500">Sin datos de los {periodText} anteriores</p>;
+  }
+  if (delta.kind === 'flat') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 text-xs text-zinc-500">
+        <Minus className="size-3.5" aria-hidden /> Igual que los {periodText} anteriores
+      </p>
+    );
+  }
+  // En todas estas métricas, subir es bueno.
+  const Icon = delta.up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <p
+      className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${
+        delta.up ? 'text-[#006c10] dark:text-[#53c556]' : 'text-[#c42f30] dark:text-[#eb6263]'
+      }`}
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {delta.text}
+      <span className="font-normal text-zinc-500">vs. {periodText} anteriores</span>
+    </p>
+  );
+}
+
+export function KpiRow({ dashboard, currency }: { dashboard: SalesDashboard; currency: string }) {
+  const { current: c, previous: p, days } = dashboard;
+  const periodText = `${days} días`;
+  const conv = rate(c.checkoutsPaid, c.checkoutsCreated);
+  const prevConv = rate(p.checkoutsPaid, p.checkoutsCreated);
+
+  const tiles = [
+    {
+      label: 'Ingresos',
+      value: `${formatUsdc(c.revenueUsdc)} ${currency}`,
+      delta: percentDelta(Number(c.revenueUsdc), Number(p.revenueUsdc)),
+    },
+    {
+      label: 'Ventas pagadas',
+      value: c.salesCount.toLocaleString('es'),
+      delta: percentDelta(c.salesCount, p.salesCount),
+      hint: `${c.unitsSold.toLocaleString('es')} unidades`,
+    },
+    {
+      label: 'Ticket promedio',
+      value: `${formatUsdc(roundTo2(c.averageTicketUsdc))} ${currency}`,
+      delta: p.salesCount ? percentDelta(Number(c.averageTicketUsdc), Number(p.averageTicketUsdc)) : ({ kind: 'none' } as Delta),
+    },
+    {
+      label: 'Conversión del checkout',
+      value: conv === null ? '—' : `${(conv * 100).toFixed(0)} %`,
+      delta: pointsDelta(conv, prevConv),
+      hint:
+        c.checkoutsCreated > 0
+          ? `${c.checkoutsPaid} de ${c.checkoutsCreated} pagos iniciados se completaron`
+          : 'Nadie inició un pago en este período',
+    },
+  ];
+
+  return (
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+          <dt className="text-sm text-zinc-500">{t.label}</dt>
+          <dd className="mt-1 text-2xl font-semibold">{t.value}</dd>
+          <dd>
+            <DeltaBadge delta={t.delta} periodText={periodText} />
+          </dd>
+          {t.hint && <dd className="mt-1 text-xs text-zinc-500">{t.hint}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Ranking de productos por ingresos (barras horizontales, un solo tono)
+ * ------------------------------------------------------------------------- */
+
+const MAX_RANKED = 8;
+
+export function ProductRanking({ dashboard, currency }: { dashboard: SalesDashboard; currency: string }) {
+  const all = dashboard.productRevenue;
+  let rows = all.slice(0, MAX_RANKED).map((p) => ({ ...p, key: p.productId }));
+  if (all.length > MAX_RANKED) {
+    // El resto se agrupa en "Otros" en lugar de alargar la lista.
+    const rest = all.slice(MAX_RANKED);
+    const restMicro = rest.reduce((sum, p) => sum + toMicroUnits(p.revenueUsdc), 0n);
+    rows = [
+      ...rows,
+      {
+        key: 'otros',
+        productId: 'otros',
+        name: `Otros (${rest.length})`,
+        unitsSold: rest.reduce((n, p) => n + p.unitsSold, 0),
+        revenueUsdc: fromMicroUnits(restMicro),
+        share: rest.reduce((s, p) => s + p.share, 0),
+      },
+    ];
+  }
+  const max = Math.max(0, ...rows.map((r) => Number(r.revenueUsdc)));
+
+  return (
+    <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+      <h2 className="text-sm font-medium">Productos por ingresos ({currency})</h2>
+      {rows.length === 0 ? (
+        <p className="py-8 text-center text-sm text-zinc-500">Sin ventas en este período</p>
+      ) : (
+        <ol className="mt-4 space-y-3">
+          {rows.map((r, i) => {
+            const pct = max > 0 ? (Number(r.revenueUsdc) / max) * 100 : 0;
+            return (
+              <li key={r.key} className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 text-sm sm:grid-cols-[minmax(0,14rem)_1fr]">
+                <span className="truncate" title={r.name}>
+                  <span className="mr-1 tabular-nums text-zinc-400">{r.key === 'otros' ? '' : `${i + 1}.`}</span>
+                  {r.name}
+                </span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="h-3 min-w-0 flex-1">
+                    <div
+                      className="h-full rounded-r-[4px] bg-[#257de0] dark:bg-[#338ced]"
+                      style={{ width: `max(${pct}%, 2px)` }}
+                      aria-hidden
+                    />
+                  </div>
+                  <span className="w-36 shrink-0 text-right text-xs tabular-nums">
+                    <span className="font-medium">{formatUsdc(r.revenueUsdc)}</span>
+                    <span className="text-zinc-500">
+                      {' '}
+                      · {(r.share * 100).toFixed(0)} % · {r.unitsSold} u.
+                    </span>
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Inventario: días de stock restantes y productos sin ventas
+ * ------------------------------------------------------------------------- */
+
+const CRITICAL_DAYS = 7;
+const WARNING_DAYS = 14;
+
+function StockStatus({ stock, daysLeft }: { stock: number; daysLeft: number | null }) {
+  if (stock === 0) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <CircleExclamationPoint className="size-4 text-[#dc3c3d]" aria-hidden /> Agotado
+      </span>
+    );
+  }
+  if (daysLeft === null) return <span className="text-zinc-500">Sin ventas</span>;
+  const label = daysLeft < 1 ? 'Menos de 1 día' : `~${Math.round(daysLeft)} días`;
+  if (daysLeft < CRITICAL_DAYS) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <CircleExclamationPoint className="size-4 text-[#dc3c3d]" aria-hidden /> {label} · crítico
+      </span>
+    );
+  }
+  if (daysLeft < WARNING_DAYS) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <TriangleExclamationPoint className="size-4 text-[#d28e05] dark:text-[#fbb315]" aria-hidden /> {label} · reponer pronto
+      </span>
+    );
+  }
+  return <span>{label}</span>;
+}
+
+/** Menor = más urgente: agotados primero, luego por días restantes. */
+function urgency(p: { stock: number; daysLeft: number | null }) {
+  if (p.stock === 0) return -1;
+  return p.daysLeft ?? Number.POSITIVE_INFINITY;
+}
+
+export function InventoryHealth({ dashboard }: { dashboard: SalesDashboard }) {
+  const { inventory, days } = dashboard;
+
+  // Primero lo urgente: agotados y luego los que se agotan antes.
+  const selling = inventory
+    .filter((p) => p.stock === 0 || p.daysLeft !== null)
+    .sort((a, b) => urgency(a) - urgency(b));
+  const idle = inventory.filter((p) => p.stock > 0 && p.unitsSold === 0).sort((a, b) => b.stock - a.stock);
+
+  return (
+    <section className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="text-sm font-medium">Días de stock restantes</h2>
+        <p className="mt-0.5 text-xs text-zinc-500">Al ritmo de venta de los últimos {days} días.</p>
+        {selling.length === 0 ? (
+          <p className="py-8 text-center text-sm text-zinc-500">Ningún producto tuvo ventas en este período</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-zinc-500">
+                <tr>
+                  <th className="py-1.5 font-medium">Producto</th>
+                  <th className="py-1.5 text-right font-medium">Stock</th>
+                  <th className="py-1.5 text-right font-medium">Vendidas</th>
+                  <th className="py-1.5 pl-4 font-medium">Se agota en</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {selling.slice(0, 10).map((p) => (
+                  <tr key={p.productId}>
+                    <td className="max-w-48 truncate py-2" title={p.name}>
+                      {p.name}
+                    </td>
+                    <td className="py-2 text-right tabular-nums">{p.stock}</td>
+                    <td className="py-2 text-right tabular-nums">{p.unitsSold}</td>
+                    <td className="py-2 pl-4 whitespace-nowrap">
+                      <StockStatus stock={p.stock} daysLeft={p.daysLeft} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="flex items-center gap-2 text-sm font-medium">
+          <PackageX className="size-4 text-zinc-500" aria-hidden /> Sin ventas en {days} días
+        </h2>
+        <p className="mt-0.5 text-xs text-zinc-500">Stock inmovilizado: candidatos a promoción o descuento.</p>
+        {idle.length === 0 ? (
+          <p className="py-8 text-center text-sm text-zinc-500">Todos tus productos con stock se vendieron</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+            {idle.slice(0, 8).map((p) => (
+              <li key={p.productId} className="flex justify-between gap-3 py-2">
+                <span className="truncate" title={p.name}>
+                  {p.name}
+                </span>
+                <span className="shrink-0 tabular-nums text-zinc-500">{p.stock} en stock</span>
+              </li>
+            ))}
+            {idle.length > 8 && <li className="py-2 text-xs text-zinc-500">y {idle.length - 8} más</li>}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

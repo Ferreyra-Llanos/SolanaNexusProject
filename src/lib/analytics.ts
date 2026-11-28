@@ -36,8 +36,13 @@ const MAX_ROWS = 20_000;
 
 type PaidOrderRow = { total_usdc: number; items: OrderItem[]; paid_at: string | null };
 
-async function fetchPaidOrders(supabase: AppSupabaseClient, storeId: string, period: Period) {
-  const since = periodStart(period);
+/** Órdenes PAID con paid_at en [since, until). Ambos límites opcionales. */
+async function fetchPaidOrdersInRange(
+  supabase: AppSupabaseClient,
+  storeId: string,
+  since: string | null,
+  until: string | null = null,
+) {
   const rows: PaidOrderRow[] = [];
   for (let from = 0; from < MAX_ROWS; from += PAGE_SIZE) {
     let query = supabase
@@ -48,12 +53,18 @@ async function fetchPaidOrders(supabase: AppSupabaseClient, storeId: string, per
       .order('paid_at', { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
     if (since) query = query.gte('paid_at', since);
+    if (until) query = query.lt('paid_at', until);
     const { data, error } = await query;
     if (error) throw error;
     rows.push(...data);
     if (data.length < PAGE_SIZE) break;
   }
-  return { rows, since };
+  return rows;
+}
+
+async function fetchPaidOrders(supabase: AppSupabaseClient, storeId: string, period: Period) {
+  const since = periodStart(period);
+  return { rows: await fetchPaidOrdersInRange(supabase, storeId, since), since };
 }
 
 export interface SalesSummary {
@@ -146,5 +157,160 @@ export async function getLowStockProducts(
   return {
     threshold,
     products: data.map((p) => ({ productId: p.id, name: p.name, stock: p.stock })),
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Panel de /ventas: KPIs con comparación, conversión, ranking e inventario
+// -----------------------------------------------------------------------------
+
+export const DASHBOARD_RANGES = [7, 30, 90] as const;
+export type DashboardRange = (typeof DASHBOARD_RANGES)[number];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface PeriodKpis {
+  revenueUsdc: string;
+  salesCount: number;
+  averageTicketUsdc: string;
+  unitsSold: number;
+  /** Órdenes creadas en el período (cualquier estado) y cuántas de ellas se pagaron. */
+  checkoutsCreated: number;
+  checkoutsPaid: number;
+}
+
+export interface SalesDashboard {
+  days: DashboardRange;
+  /** Límites como ISO; el período anterior es [previousSince, since). */
+  since: string;
+  until: string;
+  previousSince: string;
+  current: PeriodKpis;
+  previous: PeriodKpis;
+  /** Ventas pagadas del período, para agrupar por día/hora en la zona horaria del navegador. */
+  sales: { paidAt: string; totalUsdc: string }[];
+  /** Todos los productos vendidos en el período, de mayor a menor ingreso. */
+  productRevenue: { productId: string; name: string; unitsSold: number; revenueUsdc: string; share: number }[];
+  /** Productos con stock y su velocidad de venta en el período. */
+  inventory: {
+    productId: string;
+    name: string;
+    stock: number;
+    unitsSold: number;
+    /** Días hasta agotarse al ritmo del período; null si no tuvo ventas. */
+    daysLeft: number | null;
+  }[];
+}
+
+function summarize(rows: PaidOrderRow[]) {
+  let revenue = 0n;
+  let units = 0;
+  for (const order of rows) {
+    revenue += toMicroUnits(order.total_usdc);
+    for (const item of order.items) units += item.quantity;
+  }
+  return { revenue, count: rows.length, units };
+}
+
+async function countCheckouts(
+  supabase: AppSupabaseClient,
+  storeId: string,
+  since: string,
+  until: string,
+  onlyPaid: boolean,
+) {
+  let query = supabase
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('store_id', storeId)
+    .gte('created_at', since)
+    .lt('created_at', until);
+  if (onlyPaid) query = query.eq('status', 'PAID');
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function getSalesDashboard(
+  supabase: AppSupabaseClient,
+  storeId: string,
+  days: DashboardRange,
+  now = new Date(),
+): Promise<SalesDashboard> {
+  const until = now.toISOString();
+  const since = new Date(now.getTime() - days * DAY_MS).toISOString();
+  const previousSince = new Date(now.getTime() - 2 * days * DAY_MS).toISOString();
+
+  const [currentRows, previousRows, created, paid, prevCreated, prevPaid, productsResult] = await Promise.all([
+    fetchPaidOrdersInRange(supabase, storeId, since, until),
+    fetchPaidOrdersInRange(supabase, storeId, previousSince, since),
+    countCheckouts(supabase, storeId, since, until, false),
+    countCheckouts(supabase, storeId, since, until, true),
+    countCheckouts(supabase, storeId, previousSince, since, false),
+    countCheckouts(supabase, storeId, previousSince, since, true),
+    supabase.from('products').select('id, name, stock').eq('store_id', storeId),
+  ]);
+  if (productsResult.error) throw productsResult.error;
+
+  const toKpis = (rows: PaidOrderRow[], createdCount: number, paidCount: number): PeriodKpis => {
+    const s = summarize(rows);
+    return {
+      revenueUsdc: fromMicroUnits(s.revenue),
+      salesCount: s.count,
+      averageTicketUsdc: fromMicroUnits(s.count ? s.revenue / BigInt(s.count) : 0n),
+      unitsSold: s.units,
+      checkoutsCreated: createdCount,
+      checkoutsPaid: paidCount,
+    };
+  };
+
+  // Ingresos y unidades por producto en el período actual.
+  const byProduct = new Map<string, { name: string; units: number; revenue: bigint }>();
+  let totalRevenue = 0n;
+  for (const order of currentRows) {
+    for (const item of order.items) {
+      const lineRevenue = toMicroUnits(item.unit_price_usdc) * BigInt(item.quantity);
+      const entry = byProduct.get(item.product_id) ?? { name: item.name, units: 0, revenue: 0n };
+      entry.units += item.quantity;
+      entry.revenue += lineRevenue;
+      byProduct.set(item.product_id, entry);
+      totalRevenue += lineRevenue;
+    }
+  }
+
+  const productRevenue = [...byProduct.entries()]
+    .sort(([, a], [, b]) => (b.revenue > a.revenue ? 1 : b.revenue < a.revenue ? -1 : b.units - a.units))
+    .map(([productId, e]) => ({
+      productId,
+      name: e.name,
+      unitsSold: e.units,
+      revenueUsdc: fromMicroUnits(e.revenue),
+      share: totalRevenue > 0n ? Number((e.revenue * 10_000n) / totalRevenue) / 10_000 : 0,
+    }));
+
+  const inventory = productsResult.data.map((p) => {
+    const unitsSold = byProduct.get(p.id)?.units ?? 0;
+    const dailyRate = unitsSold / days;
+    return {
+      productId: p.id,
+      name: p.name,
+      stock: p.stock,
+      unitsSold,
+      daysLeft: dailyRate > 0 ? p.stock / dailyRate : null,
+    };
+  });
+
+  return {
+    days,
+    since,
+    until,
+    previousSince,
+    current: toKpis(currentRows, created, paid),
+    previous: toKpis(previousRows, prevCreated, prevPaid),
+    sales: currentRows
+      .filter((o): o is PaidOrderRow & { paid_at: string } => o.paid_at !== null)
+      .map((o) => ({ paidAt: o.paid_at, totalUsdc: fromMicroUnits(toMicroUnits(o.total_usdc)) })),
+    productRevenue,
+    inventory,
   };
 }
