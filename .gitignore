@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# billetera de prueba de npm run test:devnet
+.devnet-payer.json

@@ -35,6 +35,13 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [ ] **Imágenes de productos**: hoy se pega una URL externa. Opción: subirlas a Supabase Storage.
 - [ ] **Paginación de `/ventas`**: muestra las últimas 100 órdenes, sin filtros ni paginación.
 
+## Pruebas automáticas (Fase 0)
+
+- [x] **Vitest**: `npm test` ejecuta 35 pruebas unitarias (montos, hash, URL de Solana Pay, métricas y validaciones de formularios). El cliente de Supabase falso está en `src/test/fake-supabase.ts`.
+- [ ] **Cargar la billetera de prueba de Devnet**: `npm run test:devnet` envía pagos reales y los verifica, pero el faucet automático de Devnet está deshabilitado (HTTP 410). Cargar SOL de prueba en la dirección que muestra la prueba (se guarda en `.devnet-payer.json`, ignorado por git) desde faucet.solana.com o desde Phantom en Devnet, y volver a ejecutar.
+- [ ] **Compra real con Phantom**: checkout, QR, pago, `/api/verify` y estadísticas de punta a punta con dos cuentas de Phantom, que la prueba de Devnet no cubre porque no pasa por Supabase.
+- [ ] **Pruebas de las rutas de API**: `/api/checkout` y `/api/verify` todavía no tienen pruebas automáticas.
+
 ## Estadísticas de ventas
 
 - [x] **Nivel 1** en `/ventas`: filtro de 7, 30 o 90 días; ingresos, ventas, ticket promedio y conversión del checkout con su variación frente al período anterior; ingresos por día (por semana en 90 días); ventas por día de la semana y por hora; ranking de productos por ingresos; días de stock restantes y productos sin ventas.
