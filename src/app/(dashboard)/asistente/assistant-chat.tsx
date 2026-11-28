@@ -137,7 +137,7 @@ export function AssistantChat() {
         className="flex flex-wrap gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800"
       >
         <p className="w-full text-xs text-zinc-500">
-          No compartas contraseñas, claves ni frases semilla: Nex las oculta automáticamente.
+          No compartas contraseñas ni claves en el chat.
         </p>
         <label htmlFor="chat-input" className="sr-only">
           Mensaje
