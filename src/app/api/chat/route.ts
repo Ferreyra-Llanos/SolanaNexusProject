@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 
 import { jsonError } from '@/lib/api';
-import { getChatModel } from '@/lib/ai';
+import { FAST_REASONING, getChatModel } from '@/lib/ai';
 import { checkRateLimit, redactSensitive, sanitizeChatMessages } from '@/lib/ai-privacy';
 import { getLowStockProducts, getSalesSummary, getTopProducts, PERIODS, type Period } from '@/lib/analytics';
 import { getOwnerStore, type AppSupabaseClient } from '@/lib/auth';
@@ -20,6 +20,9 @@ import { getPaymentCurrency } from '@/lib/solana';
 import { createClient } from '@/lib/supabase/server';
 
 export const maxDuration = 60;
+
+/** Límite para emprendedores: por usuario. */
+const OWNER_RATE_LIMIT = { bucket: 'owner', limit: 60, windowMs: 10 * 60 * 1000 };
 
 const periodSchema = z
   .enum(PERIODS)
@@ -87,7 +90,7 @@ export async function POST(request: Request) {
   const store = await getOwnerStore(supabase, auth.user.id);
   if (!store) return jsonError(403, 'NO_STORE', 'Primero crea tu tienda');
 
-  const limit = checkRateLimit(auth.user.id);
+  const limit = checkRateLimit(auth.user.id, OWNER_RATE_LIMIT);
   if (!limit.ok) {
     return jsonError(429, 'RATE_LIMITED', `Hiciste muchas preguntas seguidas. Prueba de nuevo en ${limit.retryAfterSec} s.`);
   }
@@ -132,7 +135,10 @@ export async function POST(request: Request) {
     ].join('\n'),
     messages: await convertToModelMessages(messages),
     tools,
-    stopWhen: isStepCount(5),
+    // En el último paso se obliga a responder con texto (nunca queda sin contestar).
+    stopWhen: isStepCount(4),
+    prepareStep: ({ stepNumber }) => (stepNumber >= 3 ? { toolChoice: 'none' } : undefined),
+    providerOptions: FAST_REASONING,
   });
 
   return createUIMessageStreamResponse({

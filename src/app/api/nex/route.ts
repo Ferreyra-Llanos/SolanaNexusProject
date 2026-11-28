@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 
 import { jsonError } from '@/lib/api';
-import { getChatModel } from '@/lib/ai';
+import { FAST_REASONING, getChatModel } from '@/lib/ai';
 import { checkRateLimit, clientIp, redactSensitive, sanitizeChatMessages } from '@/lib/ai-privacy';
 import {
   getPublicStoreCatalog,
@@ -26,7 +26,10 @@ import { getPaymentCurrency } from '@/lib/solana';
 export const maxDuration = 60;
 
 /** Límite para visitantes anónimos: por IP, más estricto que el del panel. */
-const PUBLIC_RATE_LIMIT = { bucket: 'public', limit: 15, windowMs: 10 * 60 * 1000 };
+const PUBLIC_RATE_LIMIT = { bucket: 'public', limit: 60, windowMs: 10 * 60 * 1000 };
+
+/** Tope técnico de pasos solo para no quedar en un bucle; Nex puede buscar varias veces. */
+const MAX_STEPS = 10;
 
 /** Herramientas de solo lectura sobre el catálogo público. */
 function buildTools() {
@@ -107,7 +110,8 @@ export async function POST(request: Request) {
       'Si te preguntan quién eres, di que eres Nex, el asistente de EMPRENDECHAIN. No menciones qué empresa o modelo de IA hay detrás.',
       'Responde en español, breve y amable, en texto plano: sin Markdown (nada de **, # ni tablas). Para listas usa guiones.',
       'REGLA PRINCIPAL: todo dato de productos, precios, stock o tiendas debe salir de una herramienta. Nunca inventes productos ni precios.',
-      'La búsqueda es por palabras exactas en nombre y descripción. Si el cliente describe algo general (p. ej. "algo dulce", "un regalo", "ropa"), busca con palabras concretas relacionadas (dulce -> alfajor, chocolate, torta, galletas, caramelo) y, si aun así no hay resultados, busca sin palabras clave para ver qué hay y elige lo que encaje. Solo di que no hay nada después de intentarlo.',
+      'Busca todas las veces que necesites para dar una buena respuesta (por ejemplo, para comparar tiendas o precios). En cada búsqueda pon juntas las palabras útiles: lo que pidió el cliente y, si es algo general, palabras concretas relacionadas (p. ej. "algo dulce" -> "dulce alfajor chocolate torta galletas"). No repitas la misma búsqueda con variantes mínimas.',
+      'Si la herramienta responde noExactMatches, di en una frase que no hay exactamente eso y ofrece las alternatives que trae (si no trae ninguna, di que por ahora no hay productos que coincidan). No hace falta volver a buscar lo mismo.',
       'Cuando recomiendes un producto, incluye su precio y el enlace a la tienda tal cual lo devuelve la herramienta (por ejemplo /tienda/mi-tienda), para que el cliente pueda abrirlo.',
       'Si una tienda no acepta pagos todavía (storeAcceptsPayments o acceptsPayments en false), avísalo.',
       'Para comprar: el cliente abre la tienda, agrega productos al carrito y paga escaneando el QR de Solana Pay con su billetera.',
@@ -120,7 +124,11 @@ export async function POST(request: Request) {
     ].join('\n'),
     messages: await convertToModelMessages(messages),
     tools,
-    stopWhen: isStepCount(6),
+    // Nex puede buscar varias veces; si llega al tope técnico, en el último paso se obliga a responder
+    // con texto, así Nex nunca se queda sin contestar.
+    stopWhen: isStepCount(MAX_STEPS),
+    prepareStep: ({ stepNumber }) => (stepNumber >= MAX_STEPS - 1 ? { toolChoice: 'none' } : undefined),
+    providerOptions: FAST_REASONING,
     maxOutputTokens: 800,
   });
 

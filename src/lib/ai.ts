@@ -18,6 +18,12 @@ const DEFAULT_MODELS = {
   openai: 'gpt-5.4-mini',
 } as const;
 
+/**
+ * Opciones para que el modelo piense menos y responda más rápido. Cada proveedor
+ * solo lee su propia clave, así que es seguro pasarlo aunque se use otro.
+ */
+export const FAST_REASONING = { groq: { reasoningEffort: 'low' } } as const;
+
 export function getChatModel() {
   const provider = (process.env.AI_PROVIDER ?? 'groq').toLowerCase();
   const modelId = process.env.AI_MODEL?.trim();

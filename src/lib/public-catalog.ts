@@ -58,47 +58,63 @@ export interface PublicProduct {
   storeAcceptsPayments: boolean;
 }
 
-export async function searchPublicProducts(opts: {
-  query?: string;
+interface ProductFilters {
   maxPriceUsdc?: number;
   storeSlug?: string;
   onlyInStock?: boolean;
-}): Promise<{ products: PublicProduct[] }> {
+}
+
+async function queryProducts(words: string[], filters: ProductFilters, limit: number): Promise<PublicProduct[]> {
   let q = publicClient()
     .from('products')
     .select('name, description, price_usdc, stock, stores!inner(name, slug, wallet_address)')
     .order('stock', { ascending: false })
-    .limit(MAX_RESULTS);
+    .limit(limit);
 
   // Basta con que alguna palabra aparezca en el nombre o la descripción
   // (Nex suele mandar sinónimos juntos: "alfajor chocolate torta").
-  const words = cleanTerm(opts.query ?? '')
-    .split(' ')
-    .filter((w) => w.length >= 3)
-    .slice(0, 8);
   if (words.length > 0) {
     q = q.or(words.flatMap((w) => [`name.ilike.%${w}%`, `description.ilike.%${w}%`]).join(','));
   }
-
-  if (opts.maxPriceUsdc !== undefined) q = q.lte('price_usdc', opts.maxPriceUsdc);
-  if (opts.onlyInStock) q = q.gt('stock', 0);
-  if (opts.storeSlug && isValidSlug(opts.storeSlug)) q = q.eq('stores.slug', opts.storeSlug);
+  if (filters.maxPriceUsdc !== undefined) q = q.lte('price_usdc', filters.maxPriceUsdc);
+  if (filters.onlyInStock) q = q.gt('stock', 0);
+  if (filters.storeSlug && isValidSlug(filters.storeSlug)) q = q.eq('stores.slug', filters.storeSlug);
 
   const { data, error } = await q;
   if (error) throw error;
 
-  return {
-    products: data.map((p) => ({
-      name: p.name,
-      description: p.description ? p.description.slice(0, 200) : null,
-      priceUsdc: fromMicroUnits(toMicroUnits(p.price_usdc)),
-      inStock: p.stock > 0,
-      stock: p.stock,
-      storeName: p.stores.name,
-      storeUrl: storeUrl(p.stores.slug),
-      storeAcceptsPayments: Boolean(p.stores.wallet_address),
-    })),
-  };
+  return data.map((p) => ({
+    name: p.name,
+    description: p.description ? p.description.slice(0, 200) : null,
+    priceUsdc: fromMicroUnits(toMicroUnits(p.price_usdc)),
+    inStock: p.stock > 0,
+    stock: p.stock,
+    storeName: p.stores.name,
+    storeUrl: storeUrl(p.stores.slug),
+    storeAcceptsPayments: Boolean(p.stores.wallet_address),
+  }));
+}
+
+/**
+ * Busca productos. Si las palabras no coinciden con nada, devuelve en la misma
+ * llamada algunas alternativas con los mismos filtros, para que Nex pueda
+ * responder sin hacer más búsquedas (más rápido y sin vueltas).
+ */
+export async function searchPublicProducts(opts: { query?: string } & ProductFilters): Promise<{
+  products: PublicProduct[];
+  noExactMatches?: true;
+  alternatives?: PublicProduct[];
+}> {
+  const words = cleanTerm(opts.query ?? '')
+    .split(' ')
+    .filter((w) => w.length >= 3)
+    .slice(0, 8);
+
+  const products = await queryProducts(words, opts, MAX_RESULTS);
+  if (products.length > 0 || words.length === 0) return { products };
+
+  const alternatives = await queryProducts([], opts, 5);
+  return { products: [], noExactMatches: true, alternatives };
 }
 
 export interface PublicStore {
