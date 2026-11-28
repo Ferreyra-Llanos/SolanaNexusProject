@@ -1,6 +1,6 @@
 -- =============================================================================
 -- VERTICE - Esquema de base de datos (Supabase / PostgreSQL)
--- VERSIÓN 7
+-- VERSIÓN 8
 --
 -- Ejecutar COMPLETO en: Supabase Dashboard -> SQL Editor -> New query -> Run.
 -- Es re-ejecutable: se puede correr cuantas veces haga falta, sobre una base
@@ -9,6 +9,7 @@
 -- Para revisar si tu base está al día: npm run db:check
 --
 -- Novedades:
+--   v8: stores.description (descripción pública del comercio, hasta 180 caracteres).
 --   v7: bucket público vertice-store-media (JPG/PNG/WebP hasta 5 MiB) y
 --       políticas de carga/borrado por dueño y carpeta de tienda.
 --   v6: stores.cover_image_url (portada configurable de la tienda).
@@ -53,12 +54,25 @@ create table if not exists public.stores (
   name            text not null check (char_length(name) between 1 and 120),
   slug            text not null unique
                   check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) between 3 and 60),
+  description     text,
   -- Dirección pública Solana (base58, 32-44 chars). Nullable hasta que el
   -- emprendedor la configure en el dashboard.
   wallet_address  text check (wallet_address is null or wallet_address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'),
   cover_image_url text,
-  created_at      timestamptz not null default now()
+  created_at      timestamptz not null default now(),
+  constraint stores_description_length check (description is null or char_length(description) <= 180)
 );
+
+-- Migración v8: descripción corta y pública del negocio.
+alter table public.stores add column if not exists description text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'stores_description_length') then
+    alter table public.stores
+      add constraint stores_description_length
+      check (description is null or char_length(description) <= 180);
+  end if;
+end $$;
 
 -- Migración v6: portada opcional para las tarjetas del directorio público.
 alter table public.stores add column if not exists cover_image_url text;

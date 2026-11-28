@@ -175,7 +175,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
               return (
                 <li
                   key={product.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#24105b]/10 bg-white shadow-sm transition hover:-translate-y-1 hover:border-[#f36f0b]/35 hover:shadow-xl hover:shadow-[#24105b]/10"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#24105b]/10 bg-white text-[#211541] shadow-sm transition hover:-translate-y-1 hover:border-[#f36f0b]/35 hover:shadow-xl hover:shadow-[#24105b]/10"
                 >
                   <div className="flex aspect-[4/3] items-center justify-center bg-zinc-100 dark:bg-zinc-800">
                     {product.image_url ? (
@@ -186,7 +186,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                     )}
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-4">
-                    <h2 className="font-medium">{product.name}</h2>
+                    <h2 className="text-lg font-bold leading-snug">{product.name}</h2>
                     {product.description && (
                       <p className="line-clamp-3 text-sm text-zinc-600 dark:text-zinc-400">{product.description}</p>
                     )}

@@ -28,6 +28,12 @@ export const storeCoverSchema = z
   ])
   .transform((value) => value || null);
 
+export const storeDescriptionSchema = z
+  .string()
+  .trim()
+  .max(180, 'La descripción puede tener hasta 180 caracteres')
+  .transform((value) => value || null);
+
 export const productSchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio').max(160),
   description: z

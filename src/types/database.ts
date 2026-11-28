@@ -49,6 +49,7 @@ export type Database = {
           owner_id: string;
           name: string;
           slug: string;
+          description: string | null;
           wallet_address: string | null;
           cover_image_url: string | null;
           created_at: string;
@@ -58,6 +59,7 @@ export type Database = {
           owner_id: string;
           name: string;
           slug: string;
+          description?: string | null;
           wallet_address?: string | null;
           cover_image_url?: string | null;
           created_at?: string;
@@ -67,6 +69,7 @@ export type Database = {
           owner_id?: string;
           name?: string;
           slug?: string;
+          description?: string | null;
           wallet_address?: string | null;
           cover_image_url?: string | null;
           created_at?: string;

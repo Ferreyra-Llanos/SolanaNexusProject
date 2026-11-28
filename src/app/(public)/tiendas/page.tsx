@@ -140,7 +140,7 @@ async function DirectoryContent() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('stores')
-    .select('name, slug, wallet_address, cover_image_url, products(count)')
+    .select('name, slug, description, wallet_address, cover_image_url, products(count)')
     .order('created_at', { ascending: false })
     .limit(MAX_STORES);
   if (error) throw error;
@@ -148,6 +148,7 @@ async function DirectoryContent() {
   const stores: DirectoryStore[] = data.map((s) => ({
     name: s.name,
     slug: s.slug,
+    description: s.description,
     coverImageUrl: s.cover_image_url,
     acceptsPayments: Boolean(s.wallet_address),
     productCount: s.products[0]?.count ?? 0,

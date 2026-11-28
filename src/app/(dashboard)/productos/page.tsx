@@ -6,6 +6,7 @@ import { getPaymentCurrency } from '@/lib/solana';
 
 import { ProductManager } from './product-manager';
 import { StoreCoverForm } from './store-cover-form';
+import { StoreDescriptionForm } from './store-description-form';
 import { WalletForm } from './wallet-form';
 
 export const metadata: Metadata = { title: 'Productos · VERTICE' };
@@ -32,6 +33,7 @@ async function ProductosContent() {
 
   return (
     <>
+      <StoreDescriptionForm currentDescription={store.description} />
       <StoreCoverForm currentCover={store.cover_image_url} storeId={store.id} />
       <WalletForm currentWallet={store.wallet_address} />
       <ProductManager products={products} currency={getPaymentCurrency()} storeId={store.id} />

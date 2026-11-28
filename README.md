@@ -19,6 +19,7 @@ Muchas pymes venden por redes sociales y cobran en efectivo o por transferencia.
 
 - Registro, inicio de sesión y configuración inicial de tienda.
 - Edición del nombre, slug y wallet de cobro.
+- Descripción del negocio de hasta 180 caracteres, visible en las tarjetas del directorio.
 - Carga de portadas y fotos de producto desde el dispositivo, guardadas en Supabase Storage.
 - Alta, edición y eliminación de productos, con precio, stock y foto cargada a la tienda.
 - Panel de ventas con filtros de 7, 30 y 90 días, ingresos, cantidad de órdenes, ticket promedio, conversión del checkout y comparación con el período anterior.
@@ -82,7 +83,7 @@ La aplicación usa Route Handlers para checkout, verificación, Nex y compras. L
 
 ## Datos y privacidad
 
-El esquema vive en [`supabase/schema.sql`](supabase/schema.sql) y actualmente está en **versión 7**. Define `stores`, `products` y `orders`, sus índices, restricciones, políticas RLS y la función atómica que marca una orden como pagada. También crea el bucket público `vertice-store-media`: cualquier visitante puede ver imágenes, mientras que la carga y el borrado se limitan al dueño y a las carpetas de su tienda. Desde `/productos` se pueden subir portadas y fotos de producto JPG, PNG o WebP de hasta 5 MB. Las órdenes conservan un snapshot de los productos y precios al momento del checkout.
+El esquema vive en [`supabase/schema.sql`](supabase/schema.sql) y actualmente está en **versión 8**. Define `stores`, `products` y `orders`, sus índices, restricciones, políticas RLS y la función atómica que marca una orden como pagada. Las tiendas incluyen una descripción opcional de hasta 180 caracteres. También crea el bucket público `vertice-store-media`: cualquier visitante puede ver imágenes, mientras que la carga y el borrado se limitan al dueño y a las carpetas de su tienda. Desde `/productos` se pueden subir portadas y fotos de producto JPG, PNG o WebP de hasta 5 MB. Las órdenes conservan un snapshot de los productos y precios al momento del checkout.
 
 Las estadísticas de clientes usan `HMAC(CUSTOMER_REF_SECRET, tienda + wallet)`. La wallet no se guarda y la misma persona obtiene una huella distinta en cada tienda. Nex recibe métricas agregadas o información pública del catálogo; no necesita wallets, emails ni identificadores internos. Los mensajes se limitan y se redactan para ocultar datos sensibles antes de llamar al proveedor de IA.
 

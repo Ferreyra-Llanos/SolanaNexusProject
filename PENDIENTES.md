@@ -4,8 +4,8 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 ## Configuración y pruebas
 
-- [ ] **Crear `.env.local`** a partir de `.env.example`, con las claves reales de Supabase (y la de IA para el Paso 5).
-- [ ] **Ejecutar `supabase/schema.sql` versión 7** en Supabase. Si ya se había ejecutado una versión anterior, volver a ejecutarlo para agregar `orders.recipient_address`, `stores.cover_image_url` y el bucket de imágenes con sus políticas.
+- [ ] **Verificar `.env.local`**: el archivo ya existe; confirmar que las claves reales de Supabase y `CUSTOMER_REF_SECRET` estén completas, configurar una clave de IA para Nex y ejecutar `npm run db:check` contra la base del equipo.
+- [ ] **Ejecutar `supabase/schema.sql` versión 8** en Supabase. Si ya se había ejecutado una versión anterior, volver a ejecutarlo para agregar `stores.description`, las imágenes y el bucket con sus políticas.
 - [x] **Probar el flujo completo en Devnet**: hecho el 28/11/2026 con Phantom en el celular (orden pagada, con firma y cliente anónimo).
 - [ ] **Regenerar `src/types/database.ts`** con `npx supabase gen types typescript --project-id <ref>` cuando el proyecto esté enlazado. Hoy está escrito a mano.
 
@@ -19,20 +19,26 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 - [x] **Probar la tienda en un navegador**: hecho el 28/11/2026 (carrito, modal y pago real en Devnet).
 - [ ] **404 real para tiendas inexistentes**: `/tienda/<slug-que-no-existe>` muestra "no encontrada" pero responde HTTP 200, porque `notFound()` se llama dentro del `<Suspense>` (streaming con `cacheComponents`). Opción: validar el slug antes del streaming o en `src/proxy.ts`.
-- [ ] **Cerrar el modal antes de la confirmación**: si el comprador paga y cierra el modal antes de que llegue la confirmación, la orden se confirma igual en el siguiente `/api/verify`, pero el comprador ya no ve el comprobante y su carrito no se vacía. Opción: guardar el `orderId` pendiente en `localStorage` y retomarlo.
+- [ ] **Retomar el pago si se cierra el modal**: el pedido ya se guarda en `Mis pedidos` al crear la orden, así que no se pierde el enlace. Falta permitir retomar desde allí la confirmación y vaciar el carrito si el pago se confirma después de cerrar el modal.
 - [x] **Página de inicio**: `/` ya es una portada mínima con acceso al panel (Paso 5).
 - [x] **Directorio de tiendas**: `/tiendas` lista todas las tiendas con buscador.
-- [ ] **Mejoras del directorio**: el buscador filtra solo por nombre, en el navegador y sobre un máximo de 500 tiendas. Aparecen también tiendas sin productos o sin billetera (marcadas con "Aún no acepta pagos"). Más adelante: búsqueda en el servidor, paginación y categorías.
+- [ ] **Mejoras del directorio**: el buscador superior y el del directorio ya están sincronizados, pero filtra solo por nombre, en el navegador y sobre un máximo de 500 tiendas. Aparecen también tiendas sin productos o sin billetera (marcadas con "Aún no acepta pagos"). Más adelante: búsqueda en el servidor, paginación y categorías.
 
 ## Dashboard y asistente (Paso 5)
 
-- [ ] **Probar el panel con Supabase real**: registro, login, onboarding, alta/edición/borrado de productos, billetera y `/ventas` solo se probaron con tipos, build y redirecciones sin sesión. Falta recorrerlos con una cuenta real.
+- [x] **Prueba real parcial del panel**: sesión existente, guardado de descripción, edición de producto con subida y retirada de imagen, guardado de la billetera actual y consulta de `/ventas` con Supabase real.
+- [x] **Alta y borrado de producto de prueba**: creado `PRUEBA TEMPORAL VERTICE` a 0,10 SOL y stock 1, visible en el catálogo público; luego eliminado y comprobado que ya no aparece en el panel ni en la tienda.
+- [x] **Registro/onboarding**: completado por el usuario; tras el alta, se comprobó que la sesión autenticada abre el panel del emprendedor.
+- [ ] **Resto de flujos de edición del panel**: quedan por revisar.
 - [ ] **Probar el asistente con una clave de IA real**: el cálculo de métricas se probó con datos falsos, pero no se llamó a Gemini ni a OpenAI. Comprobar que use las herramientas y no invente cifras.
 - [ ] **Configurar Auth en Supabase**: en *Authentication → URL Configuration*, poner la *Site URL* (`http://localhost:3000` en desarrollo) y agregar `http://localhost:3000/auth/callback` a las *Redirect URLs*. Para desarrollo se puede desactivar *Confirm email*.
 - [ ] **Costo del asistente**: `/api/chat` solo pide sesión; no limita cuántas preguntas hace cada usuario. Agregar un límite por usuario y día antes de producción.
 - [ ] **Zona horaria de las métricas**: "hoy" y las fechas de `/ventas` usan UTC. Para un comercio en Argentina, por ejemplo, "hoy" empieza a las 21:00 del día anterior. Opción: guardar la zona horaria de la tienda.
 - [ ] **Una tienda por usuario**: el MVP asume una sola tienda por dueño (toma la más antigua). El esquema permite varias.
 - [x] **Imágenes de tienda y productos en Supabase Storage**: carga JPG, PNG o WebP de hasta 5 MB; bucket público y escritura/borrado restringidos por RLS al dueño de la tienda.
+- [x] **Probar descripción e imagen de producto con Supabase real**: se guardó la descripción y se comprobó en el directorio; una imagen PNG de prueba se subió a Storage, se guardó en el producto y se vio en la tienda pública. Después se quitó y el producto volvió a quedar sin imagen.
+- [x] **Comprobar portada actual**: la portada existente se carga desde Storage en el panel y en la vista pública del negocio.
+- [ ] **Probar una nueva portada**: hacer la carga en una tienda de prueba o sin foto previa; no se reemplazó la portada actual porque contiene una foto personal del negocio.
 - [ ] **Paginación de `/ventas`**: muestra las últimas 100 órdenes, sin filtros ni paginación.
 
 ## Pruebas automáticas (Fase 0)
@@ -45,9 +51,9 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 ## Estadísticas de ventas
 
 - [x] **Nivel 1** en `/ventas`: filtro de 7, 30 o 90 días; ingresos, ventas, ticket promedio y conversión del checkout con su variación frente al período anterior; ingresos por día (por semana en 90 días); ventas por día de la semana y por hora; ranking de productos por ingresos; días de stock restantes y productos sin ventas.
-- [ ] **Probar el Nivel 1 con ventas reales**: el cálculo se probó con datos falsos y los gráficos con una vista previa. Falta verlo con pagos reales en Devnet.
+- [x] **Probar el Nivel 1 con ventas reales**: el 28/11/2026 `/ventas` mostró 0.20 SOL, 2 ventas pagadas de 0.10 SOL, ticket promedio 0.10 SOL, 2/7 checkouts completados (29 %) y 1 unidad vendida de cada producto, coincidiendo con las compras reales de Devnet. La conversión puede cambiar mientras haya órdenes `PENDING` sin expiración.
 - [x] **Nivel 2: clientes anónimos**: `orders.customer_ref` (HMAC por tienda, nunca la wallet), sección Clientes en `/ventas`, herramientas de Nex (`getCustomerSummary`, `getTopCustomers`, `getSalesPerformance`), aviso al comprador en el modal de pago, `npm run db:backfill-customers` y `npm run db:check`.
-- [ ] **Aplicar la v4 en cada Supabase**: ejecutar `schema.sql` (v4), agregar `CUSTOMER_REF_SECRET` en `.env.local` y confirmar con `npm run db:check`. Lo hace cada persona del equipo en su propia base.
+- [ ] **Verificar Nivel 2 en cada Supabase**: la versión vigente del esquema es v8 (ver Configuración); confirmar que `orders.customer_ref` esté aplicada y que `CUSTOMER_REF_SECRET` sea estable en cada entorno. `npm run db:check` valida el esquema y la clave.
 - [x] **Probar el Nivel 2 con pagos reales**: el 28/11/2026, dos compras con la misma cuenta de Phantom quedaron con la misma huella (Cliente #6D82DE) y aparece como recurrente.
 - [ ] **Zona horaria de "Cliente desde"**: la tabla de mejores clientes muestra esa fecha en UTC.
 - [ ] **Nivel 3: reporte de ventas verificable**: PDF o CSV del período con el hash y la firma de cada venta, para bancos, inversores o contadores.

@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { requireStore } from '@/lib/auth';
 import { STORE_MEDIA_BUCKET } from '@/lib/store-media';
-import { firstIssue, formFields, productSchema, storeCoverSchema, walletSchema } from '@/lib/validation';
+import { firstIssue, formFields, productSchema, storeCoverSchema, storeDescriptionSchema, walletSchema } from '@/lib/validation';
 import type { ActionState } from '@/types/forms';
 
 /**
@@ -66,6 +66,22 @@ export async function updateStoreCover(_prev: ActionState, formData: FormData): 
   revalidatePath('/tiendas');
   revalidatePath(`/tienda/${store.slug}`);
   return { success: parsed.data ? 'Imagen de portada guardada' : 'Imagen de portada quitada' };
+}
+
+export async function updateStoreDescription(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase, store } = await requireStore();
+  const parsed = storeDescriptionSchema.safeParse(String(formData.get('description') ?? ''));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+
+  const { error } = await supabase.from('stores').update({ description: parsed.data }).eq('id', store.id);
+  if (error) {
+    console.error('[updateStoreDescription]', error);
+    return { error: 'No se pudo guardar la descripción de la tienda' };
+  }
+  revalidatePath('/productos');
+  revalidatePath('/tiendas');
+  revalidatePath(`/tienda/${store.slug}`);
+  return { success: 'Descripción de la tienda guardada' };
 }
 
 const PRODUCT_FIELDS = ['name', 'description', 'price_usdc', 'stock', 'image_url'] as const;

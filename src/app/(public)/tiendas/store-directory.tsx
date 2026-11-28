@@ -10,6 +10,7 @@ import { STORE_SEARCH_EVENT, syncStoreSearch } from './store-search';
 export interface DirectoryStore {
   name: string;
   slug: string;
+  description: string | null;
   coverImageUrl: string | null;
   acceptsPayments: boolean;
   productCount: number;
@@ -131,7 +132,7 @@ export function StoreDirectory({ stores }: { stores: DirectoryStore[] }) {
                 <div className="flex flex-1 items-start justify-between gap-3 p-5">
                   <div className="min-w-0">
                     <h3 className="truncate text-lg font-bold text-[#24105b] group-hover:text-[#6d42a4]">{store.name}</h3>
-                    <p className="mt-1 truncate text-sm text-zinc-500">/{store.slug}</p>
+                    {store.description && <p className="mt-1 line-clamp-2 text-sm leading-5 text-[#625671]">{store.description}</p>}
                     <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${store.acceptsPayments ? 'text-emerald-700' : 'text-amber-700'}`}>
                       {store.acceptsPayments ? <><WalletCards className="size-3.5" aria-hidden /> Acepta pagos con wallet</> : 'Aún no acepta pagos'}
                     </p>

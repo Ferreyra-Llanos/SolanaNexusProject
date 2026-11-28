@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 
 import { createClient, type PostgrestError } from '@supabase/supabase-js';
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 const ENV_FILE = '.env.local';
 
 if (!existsSync(ENV_FILE)) {
@@ -92,6 +92,7 @@ for (const table of ['stores', 'products', 'orders'] as const) {
 }
 
 const columns: [table: 'stores' | 'orders', column: string, version: string][] = [
+  ['stores', 'description', 'v8'],
   ['stores', 'cover_image_url', 'v6'],
   ['orders', 'recipient_address', 'v2'],
   ['orders', 'customer_ref', 'v4'],
