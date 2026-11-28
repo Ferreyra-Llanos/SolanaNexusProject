@@ -19,14 +19,14 @@ import {
   type Signature,
 } from '@solana/kit';
 import { useWalletAccountTransactionSigner } from '@solana/react';
-import { useConnect, useWallets, type UiWallet, type UiWalletAccount } from '@wallet-standard/react';
+import type { UiWalletAccount } from '@wallet-standard/react';
 import { CircleCheck, LoaderCircle, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
 import { explorerTxUrl, getRpcUrl } from '@/lib/solana';
 import { buildPaymentMessage } from '@/lib/solana-pay-tx';
 
-const CHAIN = 'solana:devnet' as const;
+import { DEVNET_CHAIN as CHAIN, WalletPicker } from '../../wallet-picker';
 const CONFIRM_TIMEOUT_MS = 60_000;
 
 /** Mensaje claro para los errores más comunes al pagar. */
@@ -50,99 +50,21 @@ function friendlyError(error: unknown): string {
   return 'La wallet no pudo enviar el pago. Revisa que esté en la red Devnet e intenta de nuevo.';
 }
 
-function useDevnetWallets() {
-  // Se usa solana:signTransaction (solo firmar): el envío a Devnet lo hace la página.
-  return useWallets().filter((w) => w.chains.includes(CHAIN) && w.features.includes('solana:signTransaction'));
-}
-
 export function WalletPay({ solanaPayUrl, disabled }: { solanaPayUrl: string; disabled?: boolean }) {
-  const wallets = useDevnetWallets();
   const [account, setAccount] = useState<UiWalletAccount | null>(null);
-
-  if (wallets.length === 0) {
-    // En el celular, las wallets solo están disponibles dentro de su propio navegador.
-    // Este enlace abre la misma página dentro de Phantom, donde el botón sí aparece.
-    const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile && typeof window !== 'undefined') {
-      const phantomBrowse = `https://phantom.app/ul/browse/${encodeURIComponent(window.location.href)}?ref=${encodeURIComponent(window.location.origin)}`;
-      return (
-        <div className="space-y-2 text-center">
-          <a
-            href={phantomBrowse}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
-          >
-            <Wallet className="size-4" aria-hidden /> Abrir la tienda en Phantom
-          </a>
-          <p className="text-xs text-zinc-500">
-            Se abre dentro de la app de Phantom. Ahí vuelve a agregar el producto y toca &quot;Pagar con mi wallet&quot;.
-          </p>
-        </div>
-      );
-    }
-    return (
-      <p className="text-center text-xs text-zinc-500">
-        Para pagar desde este navegador, instala la extensión de una wallet como Phantom o Solflare.
-      </p>
-    );
-  }
 
   if (account) {
     return <PayWithAccount account={account} solanaPayUrl={solanaPayUrl} disabled={disabled} onReset={() => setAccount(null)} />;
   }
 
+  // Se usa solana:signTransaction (solo firmar): el envío a Devnet lo hace la página.
   return (
-    <div className="space-y-2">
-      <p className="text-center text-xs text-zinc-500">Paga desde este navegador:</p>
-      <div className="flex flex-wrap justify-center gap-2">
-        {wallets.map((wallet) => (
-          <ConnectButton key={wallet.name} wallet={wallet} onConnected={setAccount} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ConnectButton({ wallet, onConnected }: { wallet: UiWallet; onConnected: (a: UiWalletAccount) => void }) {
-  const [isConnecting, connect] = useConnect(wallet);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleClick() {
-    setError(null);
-    try {
-      const existing = wallet.accounts.find((a) => a.chains.includes(CHAIN));
-      const accounts = existing ? [existing] : await connect();
-      const devnetAccount = accounts.find((a) => a.chains.includes(CHAIN)) ?? accounts[0];
-      if (devnetAccount) onConnected(devnetAccount);
-      else setError('La wallet no compartió ninguna cuenta.');
-    } catch (e) {
-      setError(friendlyError(e));
-    }
-  }
-
-  return (
-    <div className="flex flex-col items-center">
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={isConnecting}
-        className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-      >
-        {isConnecting ? (
-          <LoaderCircle className="size-4 animate-spin" aria-hidden />
-        ) : wallet.icon ? (
-          // eslint-disable-next-line @next/next/no-img-element -- ícono data: provisto por la wallet
-          <img src={wallet.icon} alt="" className="size-4" />
-        ) : (
-          <Wallet className="size-4" aria-hidden />
-        )}
-        {wallet.name}
-      </button>
-      {error && (
-        <p role="alert" className="mt-1 max-w-56 text-center text-xs text-red-600">
-          {error}
-        </p>
-      )}
-    </div>
+    <WalletPicker
+      feature="solana:signTransaction"
+      prompt="Paga desde este navegador:"
+      mobileHint={'Se abre dentro de la app de Phantom. Ahí vuelve a agregar el producto y toca "Pagar con mi wallet".'}
+      onConnected={setAccount}
+    />
   );
 }
 

@@ -32,6 +32,10 @@ export function createFakeSupabase(tables: Record<string, Row[]>): AppSupabaseCl
           rows = rows.filter((r) => r[column] != null && compare(r[column], value) < 0);
           return query;
         },
+        in(column: string, values: unknown[]) {
+          rows = rows.filter((r) => values.includes(r[column]));
+          return query;
+        },
         not(column: string, operator: string, value: unknown) {
           if (operator !== 'is' || value !== null) throw new Error(`fake-supabase: not(${operator}) no soportado`);
           rows = rows.filter((r) => r[column] != null);

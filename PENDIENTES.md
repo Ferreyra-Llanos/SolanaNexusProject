@@ -69,7 +69,9 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 - [x] **Comprobante público `/pedido/<id>`**: detalle del pedido, estado, hash y transacción; "Verificar en Solana" recalcula el hash en el navegador y lo comprueba on-chain; copiar enlace, imprimir o guardar PDF. No muestra el cliente anónimo y no se indexa. Probado con las compras reales del 28/11/2026.
 - [x] **"Mis pedidos" en este dispositivo** (`/mis-pedidos`, `src/lib/my-orders.ts`): se guarda al crear la orden, solo en el navegador.
-- [ ] **"Mis compras" con la wallet**: el comprador firma un mensaje para demostrar que la wallet es suya y ve sus pedidos desde cualquier dispositivo, calculando su huella en cada tienda. Mantiene la privacidad del Nivel 2.
+- [x] **"Mis compras" con la wallet** (`/mis-compras`, `/api/mis-compras`, `src/lib/purchases.ts`): el comprador firma un mensaje que vence a los 5 minutos y está atado al sitio; el servidor verifica la firma, calcula su huella en cada tienda y devuelve sus compras pagadas. La wallet no se guarda. Probado con la cuenta compradora real (2 compras).
+- [ ] **Probar "Mis compras" firmando con Phantom real**: la firma se probó con claves generadas en las pruebas, no con la wallet.
+- [ ] **Escala de "Mis compras"**: calcula una huella por tienda en cada consulta (bien hasta unos miles de tiendas). Con muchas más, conviene una huella global del comprador además de la de cada tienda.
 - [ ] **Comprobante por email** (opcional): requiere pedir y guardar el email del comprador.
 - [ ] **El enlace del comprobante da acceso al pedido**: cualquiera con el enlace lo ve. Es aceptable porque el ID es imposible de adivinar y no muestra datos personales, pero no es una autenticación.
 
