@@ -3,12 +3,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
-import { DASHBOARD_RANGES, getSalesDashboard, type DashboardRange } from '@/lib/analytics';
+import { DASHBOARD_RANGES, getCustomerMetrics, getSalesDashboard, type DashboardRange } from '@/lib/analytics';
 import { requireStore } from '@/lib/auth';
+import { customerAlias } from '@/lib/customer-alias';
 import { explorerTxUrl, formatUsdc, getPaymentCurrency } from '@/lib/solana';
 import type { OrderStatus } from '@/types/database';
 
 import { CopyButton } from './copy-button';
+import { CustomerInsights } from './customer-insights';
 import { InventoryHealth, KpiRow, ProductRanking } from './insights';
 import { SalesTimeCharts } from './sales-time-charts';
 
@@ -74,8 +76,9 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
   const { supabase, store } = await requireStore();
   const currency = getPaymentCurrency();
 
-  const [dashboard, ordersResult] = await Promise.all([
+  const [dashboard, customers, ordersResult] = await Promise.all([
     getSalesDashboard(supabase, store.id, range),
+    getCustomerMetrics(supabase, store.id, range),
     supabase
       .from('orders')
       .select('*')
@@ -95,6 +98,7 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
       <SalesTimeCharts sales={dashboard.sales} days={dashboard.days} until={dashboard.until} currency={currency} />
       <ProductRanking dashboard={dashboard} currency={currency} />
       <InventoryHealth dashboard={dashboard} />
+      <CustomerInsights metrics={customers} currency={currency} />
 
       <section className="space-y-3 pt-4">
         <div>
@@ -135,6 +139,9 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
 
                   <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
                     {order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+                    {order.customer_ref && (
+                      <span className="ml-2 font-mono text-xs text-zinc-500">· {customerAlias(order.customer_ref)}</span>
+                    )}
                   </p>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-zinc-50 p-2 dark:bg-zinc-950">

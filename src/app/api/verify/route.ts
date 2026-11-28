@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ApiError, handleApiError, jsonError, parseJsonBody } from '@/lib/api';
+import { computeCustomerRef, isCustomerRefConfigured } from '@/lib/customer-ref';
 import { explorerTxUrl, fromMicroUnits, getRpc, toMicroUnits, verifySolanaTransaction } from '@/lib/solana';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { VerifyResponse } from '@/types/api';
@@ -60,11 +61,33 @@ export async function POST(request: Request) {
       return Response.json({ status: 'PENDING', orderId, orderHash: order.order_hash } satisfies VerifyResponse);
     }
 
-    // Atómico e idempotente: marca PAID, guarda la firma y descuenta stock.
-    const { data: paidOrder, error: rpcError } = await supabase
-      .rpc('mark_order_paid', { p_order_id: orderId, p_tx_signature: result.signature })
+    // Cliente anónimo (Nivel 2). Si falta CUSTOMER_REF_SECRET o no se pudo leer
+    // el pagador, el pago se confirma igual, solo sin dato de cliente.
+    // La wallet del pagador no se guarda ni se escribe en logs.
+    const customerRef = result.payer ? await computeCustomerRef(order.store_id, result.payer) : null;
+    if (!customerRef) {
+      console.warn(
+        `[verify] orden ${orderId} confirmada sin cliente: ${
+          isCustomerRefConfigured() ? 'no se pudo leer el pagador' : 'falta CUSTOMER_REF_SECRET'
+        }`,
+      );
+    }
+
+    // Atómico e idempotente: marca PAID, guarda la firma y el cliente, y descuenta stock.
+    let { data: paidOrder, error: rpcError } = await supabase
+      .rpc('mark_order_paid', { p_order_id: orderId, p_tx_signature: result.signature, p_customer_ref: customerRef })
       .single();
+
+    // Base sin actualizar (schema.sql < v4): la función con p_customer_ref no existe.
+    // Se confirma igual con la versión anterior para no bloquear cobros reales.
+    if (rpcError?.code === 'PGRST202') {
+      console.error('[verify] La base está desactualizada: ejecuta supabase/schema.sql (v4). Pago confirmado sin cliente.');
+      ({ data: paidOrder, error: rpcError } = await supabase
+        .rpc('mark_order_paid', { p_order_id: orderId, p_tx_signature: result.signature })
+        .single());
+    }
     if (rpcError) throw rpcError;
+    if (!paidOrder) throw new Error('mark_order_paid no devolvió la orden');
 
     return Response.json(paidResponse(paidOrder));
   } catch (error) {

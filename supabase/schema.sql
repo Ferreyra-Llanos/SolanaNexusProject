@@ -1,7 +1,22 @@
 -- =============================================================================
 -- EMPRENDECHAIN - Esquema de base de datos (Supabase / PostgreSQL)
--- Ejecutar completo en: Supabase Dashboard -> SQL Editor -> New query
--- Es idempotente en lo posible (IF NOT EXISTS / OR REPLACE / DROP POLICY IF EXISTS).
+-- VERSIÓN 4
+--
+-- Ejecutar COMPLETO en: Supabase Dashboard -> SQL Editor -> New query -> Run.
+-- Es re-ejecutable: se puede correr cuantas veces haga falta, sobre una base
+-- vacía o sobre una con datos, y deja todo en la última versión sin borrar nada.
+-- Después de cada `git pull` que cambie este archivo, volver a ejecutarlo.
+-- Para revisar si tu base está al día: npm run db:check
+--
+-- Novedades:
+--   v4: orders.customer_ref (cliente anónimo) y mark_order_paid con p_customer_ref.
+--       Requiere CUSTOMER_REF_SECRET en .env.local.
+--   v3: privilegios de tabla (GRANT) para proyectos nuevos de Supabase.
+--   v2: orders.recipient_address.
+--   v1: tablas stores, products, orders, RLS y mark_order_paid.
+--
+-- REGLA para quien edite este archivo: todo cambio debe ser re-ejecutable
+-- (IF NOT EXISTS, OR REPLACE, DROP ... IF EXISTS) y subir el número de versión.
 -- =============================================================================
 
 create extension if not exists "pgcrypto";  -- gen_random_uuid()
@@ -57,6 +72,9 @@ create table if not exists public.orders (
   recipient_address text not null check (recipient_address ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$'),
   order_hash     text not null check (order_hash ~ '^[0-9a-f]{64}$'),  -- SHA-256 hex
   tx_signature   text unique,
+  -- Cliente anónimo: HMAC-SHA256(secreto, tienda + wallet) en hex. Nunca la wallet.
+  -- Su validación de formato (orders_customer_ref_format) está en la migración v4.
+  customer_ref   text,
   created_at     timestamptz not null default now(),
   paid_at        timestamptz,
   constraint orders_paid_has_signature
@@ -71,6 +89,20 @@ begin
     alter table public.orders alter column recipient_address set not null;
   end if;
 end $$;
+
+-- Migración v4: cliente anónimo para bases creadas con una versión anterior.
+alter table public.orders add column if not exists customer_ref text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'orders_customer_ref_format') then
+    alter table public.orders
+      add constraint orders_customer_ref_format
+      check (customer_ref is null or customer_ref ~ '^[0-9a-f]{64}$');
+  end if;
+end $$;
+
+create index if not exists orders_store_id_customer_ref_idx
+  on public.orders (store_id, customer_ref) where customer_ref is not null;
 
 create index if not exists orders_store_id_created_at_idx on public.orders (store_id, created_at desc);
 create index if not exists orders_store_id_status_idx     on public.orders (store_id, status);
@@ -161,7 +193,17 @@ create policy "orders_owner_read" on public.orders
 -- En una sola transacción: marca la orden PAID, guarda la firma y descuenta stock.
 -- Si la orden ya estaba PAID, devuelve la fila sin volver a descontar stock
 -- (el polling cada 3 s puede llamar varias veces).
-create or replace function public.mark_order_paid(p_order_id uuid, p_tx_signature text)
+-- p_customer_ref (v4): cliente anónimo; opcional, para no romper llamadas viejas.
+
+-- v4 cambió los parámetros: se borra la versión de 2 parámetros para que no
+-- convivan dos funciones con el mismo nombre.
+drop function if exists public.mark_order_paid(uuid, text);
+
+create or replace function public.mark_order_paid(
+  p_order_id uuid,
+  p_tx_signature text,
+  p_customer_ref text default null
+)
 returns public.orders
 language plpgsql
 security definer
@@ -178,7 +220,12 @@ begin
   end if;
 
   if v_order.status = 'PAID' then
-    return v_order;  -- idempotente
+    -- Idempotente: no vuelve a descontar stock. Solo completa el cliente si faltaba.
+    if v_order.customer_ref is null and p_customer_ref is not null then
+      update public.orders set customer_ref = p_customer_ref where id = p_order_id
+      returning * into v_order;
+    end if;
+    return v_order;
   end if;
 
   if v_order.status <> 'PENDING' then
@@ -195,7 +242,8 @@ begin
   end loop;
 
   update public.orders
-     set status = 'PAID', tx_signature = p_tx_signature, paid_at = now()
+     set status = 'PAID', tx_signature = p_tx_signature, paid_at = now(),
+         customer_ref = coalesce(p_customer_ref, customer_ref)
    where id = p_order_id
   returning * into v_order;
 
@@ -203,5 +251,5 @@ begin
 end;
 $$;
 
-revoke all on function public.mark_order_paid(uuid, text) from public, anon, authenticated;
-grant execute on function public.mark_order_paid(uuid, text) to service_role;
+revoke all on function public.mark_order_paid(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.mark_order_paid(uuid, text, text) to service_role;

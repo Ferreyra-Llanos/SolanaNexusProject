@@ -9,13 +9,18 @@
     "lint": "eslint",
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
-    "test:devnet": "vitest run --project devnet"
+    "test:devnet": "vitest run --project devnet",
+    "db:check": "tsx scripts/db-check.mts",
+    "db:backfill-customers": "tsx --conditions=react-server scripts/backfill-customers.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",
     "@ai-sdk/groq": "^4.0.88",
     "@ai-sdk/openai": "^4.0.125",
     "@ai-sdk/react": "^4.0.189",
+    "@solana-program/memo": "^0.11.2",
+    "@solana-program/system": "^0.12.2",
+    "@solana-program/token": "^0.12.0",
     "@solana/kit": "^6.10.0",
     "@solana/pay": "^1.0.26",
     "@supabase/ssr": "^0.12.7",
@@ -37,6 +42,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

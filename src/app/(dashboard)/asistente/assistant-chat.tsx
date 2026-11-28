@@ -16,6 +16,9 @@ const TOOL_LABELS: Record<string, string> = {
   'tool-getSalesSummary': 'Consultando resumen de ventas',
   'tool-getTopProducts': 'Consultando productos más vendidos',
   'tool-getLowStockProducts': 'Consultando inventario',
+  'tool-getSalesPerformance': 'Comparando con el período anterior',
+  'tool-getCustomerSummary': 'Consultando clientes',
+  'tool-getTopCustomers': 'Consultando mejores clientes',
 };
 
 /** Muestra el mensaje del servidor (p. ej. límite de preguntas) si viene en JSON. */

@@ -46,9 +46,12 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 - [x] **Nivel 1** en `/ventas`: filtro de 7, 30 o 90 días; ingresos, ventas, ticket promedio y conversión del checkout con su variación frente al período anterior; ingresos por día (por semana en 90 días); ventas por día de la semana y por hora; ranking de productos por ingresos; días de stock restantes y productos sin ventas.
 - [ ] **Probar el Nivel 1 con ventas reales**: el cálculo se probó con datos falsos y los gráficos con una vista previa. Falta verlo con pagos reales en Devnet.
-- [ ] **Nivel 2: datos del comprador**: guardar en `/api/verify` la wallet que pagó, para medir clientes únicos, recurrencia, mejores clientes y valor de vida del cliente. Conviene hacerlo pronto: las ventas anteriores a este cambio quedan sin comprador.
+- [x] **Nivel 2: clientes anónimos**: `orders.customer_ref` (HMAC por tienda, nunca la wallet), sección Clientes en `/ventas`, herramientas de Nex (`getCustomerSummary`, `getTopCustomers`, `getSalesPerformance`), aviso al comprador en el modal de pago, `npm run db:backfill-customers` y `npm run db:check`.
+- [ ] **Aplicar la v4 en cada Supabase**: ejecutar `schema.sql` (v4), agregar `CUSTOMER_REF_SECRET` en `.env.local` y confirmar con `npm run db:check`. Lo hace cada persona del equipo en su propia base.
+- [ ] **Probar el Nivel 2 con pagos reales**: dos compras en Devnet con la misma cuenta de Phantom deben aparecer como un cliente recurrente. La lectura del pagador se probó con transacciones armadas en las pruebas, no con un pago real.
+- [ ] **Zona horaria de "Cliente desde"**: la tabla de mejores clientes muestra esa fecha en UTC.
 - [ ] **Nivel 3: reporte de ventas verificable**: PDF o CSV del período con el hash y la firma de cada venta, para bancos, inversores o contadores.
-- [ ] **Nex y las métricas nuevas**: Nex todavía no tiene herramientas para conversión, comparación entre períodos ni días de stock.
+- [x] **Nex y las métricas del Nivel 1**: `getSalesPerformance` cubre la comparación entre períodos, la conversión y los días de stock.
 - [ ] **Zona horaria (parcial)**: los gráficos ya usan la zona horaria del navegador, pero las fechas del historial de órdenes y el período "hoy" de Nex siguen en UTC.
 
 ## Seguridad

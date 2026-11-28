@@ -9,6 +9,10 @@ import type { CheckoutResponse, VerifyResponse } from '@/types/api';
 
 const POLL_INTERVAL_MS = 3000;
 
+/** Transparencia con el comprador sobre las estadísticas de clientes (Nivel 2). */
+const PRIVACY_NOTICE =
+  'Privacidad: la tienda registra un código anónimo de tu billetera (no su dirección) para saber si vuelves a comprar.';
+
 interface PaymentModalProps {
   checkout: CheckoutResponse;
   onPaid: () => void;
@@ -141,6 +145,8 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
             </div>
 
             <HashBox hash={checkout.orderHash} />
+
+            <p className="mt-3 text-xs text-zinc-500">{PRIVACY_NOTICE}</p>
           </>
         )}
       </div>
@@ -180,6 +186,7 @@ function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid
       <p className="mt-3 text-xs text-zinc-500">
         En el explorador, el Memo de la transacción debe coincidir exactamente con este hash de integridad.
       </p>
+      <p className="mt-2 text-xs text-zinc-500">{PRIVACY_NOTICE}</p>
 
       <a
         href={paid.explorerUrl}

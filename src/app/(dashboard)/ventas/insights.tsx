@@ -7,12 +7,12 @@ import { formatUsdc, fromMicroUnits, toMicroUnits } from '@/lib/solana';
  * KPIs con comparación contra el período anterior
  * ------------------------------------------------------------------------- */
 
-type Delta =
+export type Delta =
   | { kind: 'none' } // sin datos en el período anterior
   | { kind: 'flat' }
   | { kind: 'change'; up: boolean; text: string };
 
-function percentDelta(current: number, previous: number): Delta {
+export function percentDelta(current: number, previous: number): Delta {
   if (previous === 0) return current === 0 ? { kind: 'flat' } : { kind: 'none' };
   const pct = ((current - previous) / previous) * 100;
   if (Math.abs(pct) < 0.5) return { kind: 'flat' };
@@ -27,7 +27,7 @@ function pointsDelta(current: number | null, previous: number | null): Delta {
 }
 
 /** "8.967391" -> "8.970000": redondeo exacto a 2 decimales (centavos) para mostrar. */
-function roundTo2(amount: string) {
+export function roundTo2(amount: string) {
   const micro = toMicroUnits(amount);
   const unit = 10_000n; // 0.01 en micro-unidades
   return fromMicroUnits(((micro + unit / 2n) / unit) * unit);
@@ -37,7 +37,7 @@ function rate(paid: number, created: number) {
   return created > 0 ? paid / created : null;
 }
 
-function DeltaBadge({ delta, periodText }: { delta: Delta; periodText: string }) {
+export function DeltaBadge({ delta, periodText }: { delta: Delta; periodText: string }) {
   if (delta.kind === 'none') {
     return <p className="mt-1 text-xs text-zinc-500">Sin datos de los {periodText} anteriores</p>;
   }

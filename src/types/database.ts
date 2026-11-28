@@ -31,6 +31,8 @@ type OrderRow = {
   recipient_address: string;
   order_hash: string;
   tx_signature: string | null;
+  /** Cliente anónimo (HMAC por tienda). Ver src/lib/customer-ref.ts. */
+  customer_ref: string | null;
   created_at: string;
   paid_at: string | null;
 };
@@ -118,6 +120,7 @@ export type Database = {
           recipient_address: string;
           order_hash: string;
           tx_signature?: string | null;
+          customer_ref?: string | null;
           created_at?: string;
           paid_at?: string | null;
         };
@@ -131,6 +134,7 @@ export type Database = {
           recipient_address?: string;
           order_hash?: string;
           tx_signature?: string | null;
+          customer_ref?: string | null;
           created_at?: string;
           paid_at?: string | null;
         };
@@ -148,7 +152,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       mark_order_paid: {
-        Args: { p_order_id: string; p_tx_signature: string };
+        Args: { p_order_id: string; p_tx_signature: string; p_customer_ref?: string | null };
         Returns: OrderRow;
       };
     };

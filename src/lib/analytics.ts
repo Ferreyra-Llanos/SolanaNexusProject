@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { AppSupabaseClient } from '@/lib/auth';
+import { customerAlias } from '@/lib/customer-alias';
 import { fromMicroUnits, toMicroUnits } from '@/lib/solana';
 import type { OrderItem } from '@/types/database';
 
@@ -312,5 +313,190 @@ export async function getSalesDashboard(
       .map((o) => ({ paidAt: o.paid_at, totalUsdc: fromMicroUnits(toMicroUnits(o.total_usdc)) })),
     productRevenue,
     inventory,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Nivel 2: clientes anónimos (orders.customer_ref)
+// -----------------------------------------------------------------------------
+// Un "cliente" es una wallet, identificada por una huella anónima por tienda.
+// Si alguien paga con dos wallets cuenta como dos clientes, y una wallet
+// compartida cuenta como uno: es una aproximación, no una identidad exacta.
+
+interface CustomerPeriodStats {
+  /** Clientes distintos que compraron en el período. */
+  uniqueCustomers: number;
+  /** Su primera compra fue dentro del período. */
+  newCustomers: number;
+  /** Ya habían comprado antes del período. */
+  returningCustomers: number;
+  /** Ventas pagadas del período con cliente identificado / total de ventas pagadas. */
+  identifiedSales: number;
+  totalSales: number;
+}
+
+export interface CustomerMetrics {
+  days: DashboardRange;
+  since: string;
+  until: string;
+  current: CustomerPeriodStats;
+  previous: CustomerPeriodStats;
+  /** Desde la primera venta hasta el fin del período. */
+  lifetime: {
+    customers: number;
+    /** Clientes con 2 o más compras. */
+    repeatCustomers: number;
+    repeatRate: number | null;
+    averageLifetimeValueUsdc: string;
+    averageOrdersPerCustomer: number | null;
+  };
+  /** Ventas identificadas del período, para el gráfico de nuevos vs recurrentes. */
+  orders: { paidAt: string; kind: 'new' | 'returning' }[];
+  /** Mejores clientes del período por monto, con seudónimo (nunca la wallet ni la huella completa). */
+  topCustomers: {
+    alias: string;
+    orders: number;
+    spentUsdc: string;
+    lifetimeOrders: number;
+    lifetimeSpentUsdc: string;
+    firstPurchaseAt: string;
+    isNew: boolean;
+  }[];
+}
+
+type IdentifiedOrderRow = { customer_ref: string; paid_at: string; total_usdc: number };
+
+async function fetchIdentifiedOrders(supabase: AppSupabaseClient, storeId: string, until: string) {
+  const rows: IdentifiedOrderRow[] = [];
+  for (let from = 0; from < MAX_ROWS; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('customer_ref, paid_at, total_usdc')
+      .eq('store_id', storeId)
+      .eq('status', 'PAID')
+      .not('customer_ref', 'is', null)
+      .lt('paid_at', until)
+      .order('paid_at', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data as IdentifiedOrderRow[]));
+    if (data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+async function countPaidInRange(supabase: AppSupabaseClient, storeId: string, since: string, until: string) {
+  const { count, error } = await supabase
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('store_id', storeId)
+    .eq('status', 'PAID')
+    .gte('paid_at', since)
+    .lt('paid_at', until);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function getCustomerMetrics(
+  supabase: AppSupabaseClient,
+  storeId: string,
+  days: DashboardRange,
+  now = new Date(),
+): Promise<CustomerMetrics> {
+  const until = now.toISOString();
+  const since = new Date(now.getTime() - days * DAY_MS).toISOString();
+  const previousSince = new Date(now.getTime() - 2 * days * DAY_MS).toISOString();
+
+  const [rows, totalCurrent, totalPrevious] = await Promise.all([
+    fetchIdentifiedOrders(supabase, storeId, until),
+    countPaidInRange(supabase, storeId, since, until),
+    countPaidInRange(supabase, storeId, previousSince, since),
+  ]);
+
+  // Historial por cliente, en orden cronológico (rows ya viene ordenado por paid_at).
+  const customers = new Map<string, { first: string; orders: number; spent: bigint }>();
+  const orders: CustomerMetrics['orders'] = [];
+  const inPeriod = new Map<string, { orders: number; spent: bigint }>();
+
+  for (const row of rows) {
+    const amount = toMicroUnits(row.total_usdc);
+    const existing = customers.get(row.customer_ref);
+    const isFirst = !existing;
+    customers.set(row.customer_ref, {
+      first: existing?.first ?? row.paid_at,
+      orders: (existing?.orders ?? 0) + 1,
+      spent: (existing?.spent ?? 0n) + amount,
+    });
+
+    if (row.paid_at >= since) {
+      orders.push({ paidAt: row.paid_at, kind: isFirst ? 'new' : 'returning' });
+      const p = inPeriod.get(row.customer_ref) ?? { orders: 0, spent: 0n };
+      p.orders += 1;
+      p.spent += amount;
+      inPeriod.set(row.customer_ref, p);
+    }
+  }
+
+  const periodStats = (from: string, to: string, totalSales: number): CustomerPeriodStats => {
+    const buyers = new Set<string>();
+    let identifiedSales = 0;
+    for (const row of rows) {
+      if (row.paid_at >= from && row.paid_at < to) {
+        buyers.add(row.customer_ref);
+        identifiedSales += 1;
+      }
+    }
+    let newCustomers = 0;
+    for (const ref of buyers) if (customers.get(ref)!.first >= from) newCustomers += 1;
+    return {
+      uniqueCustomers: buyers.size,
+      newCustomers,
+      returningCustomers: buyers.size - newCustomers,
+      identifiedSales,
+      totalSales,
+    };
+  };
+
+  let lifetimeSpent = 0n;
+  let lifetimeOrders = 0;
+  let repeatCustomers = 0;
+  for (const c of customers.values()) {
+    lifetimeSpent += c.spent;
+    lifetimeOrders += c.orders;
+    if (c.orders >= 2) repeatCustomers += 1;
+  }
+  const customerCount = customers.size;
+
+  const topCustomers = [...inPeriod.entries()]
+    .sort(([, a], [, b]) => (b.spent > a.spent ? 1 : b.spent < a.spent ? -1 : b.orders - a.orders))
+    .slice(0, 10)
+    .map(([ref, p]) => {
+      const c = customers.get(ref)!;
+      return {
+        alias: customerAlias(ref),
+        orders: p.orders,
+        spentUsdc: fromMicroUnits(p.spent),
+        lifetimeOrders: c.orders,
+        lifetimeSpentUsdc: fromMicroUnits(c.spent),
+        firstPurchaseAt: c.first,
+        isNew: c.first >= since,
+      };
+    });
+
+  return {
+    days,
+    since,
+    until,
+    current: periodStats(since, until, totalCurrent),
+    previous: periodStats(previousSince, since, totalPrevious),
+    lifetime: {
+      customers: customerCount,
+      repeatCustomers,
+      repeatRate: customerCount ? repeatCustomers / customerCount : null,
+      averageLifetimeValueUsdc: fromMicroUnits(customerCount ? lifetimeSpent / BigInt(customerCount) : 0n),
+      averageOrdersPerCustomer: customerCount ? lifetimeOrders / customerCount : null,
+    },
+    orders,
+    topCustomers,
   };
 }

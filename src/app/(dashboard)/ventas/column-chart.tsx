@@ -33,7 +33,7 @@ interface ColumnChartProps {
 }
 
 /** Máximo "redondo" del eje y paso entre marcas (1, 2, 2.5 o 5 × 10^k). */
-function niceScale(max: number, integer: boolean, targetTicks = 4) {
+export function niceScale(max: number, integer: boolean, targetTicks = 4) {
   if (max <= 0) return integer ? { top: 4, step: 1 } : { top: 1, step: 0.25 };
   const rough = max / targetTicks;
   const magnitude = 10 ** Math.floor(Math.log10(rough));

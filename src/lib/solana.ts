@@ -31,6 +31,8 @@ import {
   type Signature,
 } from '@solana/kit';
 
+import { getTransferAuthority } from './solana-payer';
+
 // -----------------------------------------------------------------------------
 // Configuración
 // -----------------------------------------------------------------------------
@@ -220,7 +222,8 @@ export function createSolanaPayUrl({
 
 export type VerificationResult =
   | { status: 'PENDING' }
-  | { status: 'CONFIRMED'; signature: Signature }
+  /** `payer`: la wallet que autorizó el pago (ver solana-payer.ts); null si no se pudo leer. */
+  | { status: 'CONFIRMED'; signature: Signature; payer: Address | null }
   | { status: 'INVALID'; reason: string };
 
 /**
@@ -259,13 +262,13 @@ export async function verifySolanaTransaction(
 
   for (const { signature } of candidates) {
     try {
-      await validateTransfer(
+      const response = await validateTransfer(
         rpc,
         signature,
         { recipient: expectedRecipient, amount, splToken, reference, memo: expectedMemo },
         { commitment: 'confirmed' },
       );
-      return { status: 'CONFIRMED', signature };
+      return { status: 'CONFIRMED', signature, payer: getTransferAuthority(response) };
     } catch (error) {
       if (error instanceof ValidateTransferError) {
         lastReason = error.message;

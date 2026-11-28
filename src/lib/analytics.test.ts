@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { createFakeSupabase } from '@/test/fake-supabase';
 
-import { getLowStockProducts, getSalesDashboard, getSalesSummary, getTopProducts } from './analytics';
+import {
+  getCustomerMetrics,
+  getLowStockProducts,
+  getSalesDashboard,
+  getSalesSummary,
+  getTopProducts,
+} from './analytics';
 
 const NOW = new Date('2026-11-28T12:00:00Z');
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
@@ -118,5 +124,61 @@ describe('getSalesSummary / getTopProducts / getLowStockProducts', () => {
       ['Taza', 0],
       ['Café', 2],
     ]);
+  });
+});
+
+describe('getCustomerMetrics (clientes anónimos)', () => {
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+  const C = 'c'.repeat(64);
+  const sale = (customer_ref: string | null, d: number, total_usdc: number, store_id = 'S') => ({
+    ...paid(store_id, d, total_usdc, []),
+    customer_ref,
+  });
+
+  function customersFixture() {
+    return createFakeSupabase({
+      orders: [
+        sale(A, 40, 10), // A compró hace 40 días (antes de los dos períodos)
+        sale(A, 2, 5), // ...y volvió en el período actual -> recurrente
+        sale(B, 3, 8), // B: primera compra en el período actual -> nuevo
+        sale(B, 1, 2), // B vuelve dentro del mismo período (sigue siendo nuevo en el período)
+        sale(C, 10, 4), // C: solo en el período anterior
+        sale(null, 1, 3), // venta vieja sin cliente identificado
+        sale(A, 1, 999, 'OTRA'), // otra tienda: no cuenta
+        { ...pending('S', 1), customer_ref: A },
+      ],
+    });
+  }
+
+  it('cuenta clientes únicos, nuevos y recurrentes por período', async () => {
+    const m = await getCustomerMetrics(customersFixture(), 'S', 7, NOW);
+    expect(m.current).toEqual({ uniqueCustomers: 2, newCustomers: 1, returningCustomers: 1, identifiedSales: 3, totalSales: 4 });
+    expect(m.previous).toEqual({ uniqueCustomers: 1, newCustomers: 1, returningCustomers: 0, identifiedSales: 1, totalSales: 1 });
+  });
+
+  it('calcula recompra y valor de vida sobre todo el historial', async () => {
+    const m = await getCustomerMetrics(customersFixture(), 'S', 7, NOW);
+    expect(m.lifetime).toEqual({
+      customers: 3,
+      repeatCustomers: 2, // A y B
+      repeatRate: 2 / 3,
+      averageLifetimeValueUsdc: '9.666666', // (15 + 10 + 4) / 3
+      averageOrdersPerCustomer: 5 / 3,
+    });
+  });
+
+  it('marca cada venta del período como de cliente nuevo o recurrente', async () => {
+    const m = await getCustomerMetrics(customersFixture(), 'S', 7, NOW);
+    expect(m.orders.map((o) => o.kind)).toEqual(['new', 'returning', 'returning']); // B(1ª), A, B(2ª)
+  });
+
+  it('ordena los mejores clientes por monto y solo expone seudónimos', async () => {
+    const m = await getCustomerMetrics(customersFixture(), 'S', 7, NOW);
+    expect(m.topCustomers.map((c) => [c.alias, c.spentUsdc, c.orders, c.isNew])).toEqual([
+      ['Cliente #BBBBBB', '10.000000', 2, true],
+      ['Cliente #AAAAAA', '5.000000', 1, false],
+    ]);
+    expect(JSON.stringify(m)).not.toContain(A); // la huella completa nunca sale
   });
 });

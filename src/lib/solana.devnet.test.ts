@@ -103,10 +103,12 @@ describe('Solana Pay en Devnet (pagos reales)', () => {
   const reference = generateReference();
   let orderHash: string;
   let realSignature: string;
+  let payerAddress: Address;
 
   beforeAll(async () => {
     vi.stubEnv('NEXT_PUBLIC_USDC_MINT', ''); // cobro en SOL
     const payer = await loadPayer();
+    payerAddress = payer.address;
     await ensureFunded(payer);
 
     orderHash = await generateOrderHash({
@@ -127,7 +129,8 @@ describe('Solana Pay en Devnet (pagos reales)', () => {
 
   it('confirma el pago real aunque antes haya una transacción basura con la misma reference', async () => {
     const result = await verifyEventually(rpc, reference, merchant, AMOUNT, orderHash);
-    expect(result).toEqual({ status: 'CONFIRMED', signature: realSignature });
+    // payer: la wallet que autorizó el pago (para el cliente anónimo del Nivel 2).
+    expect(result).toEqual({ status: 'CONFIRMED', signature: realSignature, payer: payerAddress });
   });
 
   it('rechaza si el memo no coincide con el order_hash', async () => {
