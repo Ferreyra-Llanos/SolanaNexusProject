@@ -90,7 +90,7 @@ export function AssistantChat() {
                           isUser ? 'bg-violet-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'
                         }`}
                       >
-                        {part.text}
+                        {isUser ? part.text : part.text.replace(/\*\*|__|^#+\s*/gm, '')}
                       </div>
                     );
                   }

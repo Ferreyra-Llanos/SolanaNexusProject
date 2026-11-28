@@ -1,11 +1,14 @@
 import 'server-only';
 
+import type { UIMessage } from 'ai';
+
 /**
  * Protecciones de Nex para que no salgan datos sensibles hacia el proveedor de IA.
  *
  * 1. `redactSensitive`: antes de enviar un mensaje, reemplaza claves, tokens,
  *    claves privadas, emails y números de tarjeta por un marcador.
- * 2. `checkRateLimit`: límite de preguntas por usuario (evita abuso y costos).
+ * 2. `sanitizeChatMessages`: limpia el historial que manda el navegador.
+ * 3. `checkRateLimit`: límite de preguntas por usuario o IP (evita abuso y costos).
  *    Es en memoria: alcanza para el MVP con un solo servidor. En producción con
  *    varias instancias conviene moverlo a Supabase o a un servicio como Upstash.
  */
@@ -29,18 +32,54 @@ export function redactSensitive(text: string): string {
   return out;
 }
 
-/** Hasta `limit` peticiones por usuario en una ventana de `windowMs`. */
-const RATE_LIMIT = { limit: 20, windowMs: 10 * 60 * 1000 };
-const hits = new Map<string, number[]>();
+/**
+ * Deja solo el texto de cada mensaje (descarta partes de herramientas que podría
+ * falsificar el cliente), recorta mensajes largos, oculta datos sensibles y
+ * conserva solo los últimos `maxMessages`.
+ */
+export function sanitizeChatMessages(messages: UIMessage[], maxMessages = 20, maxChars = 1000): UIMessage[] {
+  return messages
+    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .map((m) => ({
+      ...m,
+      parts: m.parts
+        .filter((p) => p.type === 'text')
+        .map((p) => ({ ...p, text: redactSensitive(p.text.slice(0, maxChars)) })),
+    }))
+    .filter((m) => m.parts.length > 0)
+    .slice(-maxMessages);
+}
 
-export function checkRateLimit(userId: string, now = Date.now()): { ok: true } | { ok: false; retryAfterSec: number } {
-  const windowStart = now - RATE_LIMIT.windowMs;
-  const recent = (hits.get(userId) ?? []).filter((t) => t > windowStart);
-  if (recent.length >= RATE_LIMIT.limit) {
-    hits.set(userId, recent);
-    return { ok: false, retryAfterSec: Math.ceil((recent[0] + RATE_LIMIT.windowMs - now) / 1000) };
+/**
+ * Hasta `limit` peticiones por clave (usuario o IP) en una ventana de `windowMs`.
+ * Cada `bucket` (p. ej. "owner", "public") tiene su propio contador.
+ */
+const buckets = new Map<string, Map<string, number[]>>();
+
+export function checkRateLimit(
+  key: string,
+  { bucket = 'owner', limit = 20, windowMs = 10 * 60 * 1000 } = {},
+  now = Date.now(),
+): { ok: true } | { ok: false; retryAfterSec: number } {
+  let hits = buckets.get(bucket);
+  if (!hits) buckets.set(bucket, (hits = new Map()));
+  const windowStart = now - windowMs;
+  const recent = (hits.get(key) ?? []).filter((t) => t > windowStart);
+  if (recent.length >= limit) {
+    hits.set(key, recent);
+    return { ok: false, retryAfterSec: Math.ceil((recent[0] + windowMs - now) / 1000) };
   }
   recent.push(now);
-  hits.set(userId, recent);
+  hits.set(key, recent);
+  // Evita que el mapa crezca sin límite con muchas IPs distintas.
+  if (hits.size > 10_000) {
+    for (const [k, times] of hits) if (times.every((t) => t <= windowStart)) hits.delete(k);
+  }
   return { ok: true };
+}
+
+/** IP del cliente según los encabezados del proxy (o "unknown" en local). */
+export function clientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return forwarded || request.headers.get('x-real-ip') || 'unknown';
 }

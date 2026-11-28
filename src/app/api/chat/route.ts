@@ -13,16 +13,13 @@ import { z } from 'zod';
 
 import { jsonError } from '@/lib/api';
 import { getChatModel } from '@/lib/ai';
-import { checkRateLimit, redactSensitive } from '@/lib/ai-privacy';
+import { checkRateLimit, redactSensitive, sanitizeChatMessages } from '@/lib/ai-privacy';
 import { getLowStockProducts, getSalesSummary, getTopProducts, PERIODS, type Period } from '@/lib/analytics';
 import { getOwnerStore, type AppSupabaseClient } from '@/lib/auth';
 import { getPaymentCurrency } from '@/lib/solana';
 import { createClient } from '@/lib/supabase/server';
 
 export const maxDuration = 60;
-
-const MAX_MESSAGES = 20;
-const MAX_MESSAGE_CHARS = 1000;
 
 const periodSchema = z
   .enum(PERIODS)
@@ -78,23 +75,6 @@ function buildTools(supabase: AppSupabaseClient, storeId: string) {
   };
 }
 
-/**
- * Deja solo el texto de cada mensaje (descarta partes de herramientas que podría
- * falsificar el cliente), recorta mensajes largos y oculta datos sensibles.
- */
-function sanitizeMessages(messages: UIMessage[]): UIMessage[] {
-  return messages
-    .filter((m) => m.role === 'user' || m.role === 'assistant')
-    .map((m) => ({
-      ...m,
-      parts: m.parts
-        .filter((p) => p.type === 'text')
-        .map((p) => ({ ...p, text: redactSensitive(p.text.slice(0, MAX_MESSAGE_CHARS)) })),
-    }))
-    .filter((m) => m.parts.length > 0)
-    .slice(-MAX_MESSAGES);
-}
-
 export type AssistantTools = InferUITools<ReturnType<typeof buildTools>>;
 export type AssistantUIMessage = UIMessage<unknown, never, AssistantTools>;
 
@@ -115,7 +95,7 @@ export async function POST(request: Request) {
   let messages: UIMessage[];
   try {
     const body = (await request.json()) as { messages?: unknown };
-    messages = sanitizeMessages(await validateUIMessages({ messages: body.messages }));
+    messages = sanitizeChatMessages(await validateUIMessages({ messages: body.messages }));
   } catch {
     return jsonError(400, 'INVALID_BODY', 'Mensajes inválidos');
   }

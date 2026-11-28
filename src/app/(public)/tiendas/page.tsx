@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 
 import { createClient } from '@/lib/supabase/server';
 
+import { NexWidget } from '../nex-widget';
 import { StoreDirectory, type DirectoryStore } from './store-directory';
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function TiendasPage() {
           <DirectoryContent />
         </Suspense>
       </main>
+      <NexWidget />
     </div>
   );
 }

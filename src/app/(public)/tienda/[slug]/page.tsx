@@ -5,6 +5,7 @@ import { cache, Suspense } from 'react';
 import { getPaymentCurrency } from '@/lib/solana';
 import { createClient } from '@/lib/supabase/server';
 
+import { NexWidget } from '../../nex-widget';
 import { StoreFront } from './store-front';
 
 /** Tienda + productos. `cache` evita consultar dos veces (metadata + página). */
@@ -58,11 +59,14 @@ async function StoreContent({ params }: { params: PageProps<'/tienda/[slug]'>['p
   if (!data) notFound();
 
   return (
-    <StoreFront
-      store={{ id: data.store.id, name: data.store.name, acceptsPayments: Boolean(data.store.wallet_address) }}
-      products={data.products}
-      currency={getPaymentCurrency()}
-    />
+    <>
+      <StoreFront
+        store={{ id: data.store.id, name: data.store.name, acceptsPayments: Boolean(data.store.wallet_address) }}
+        products={data.products}
+        currency={getPaymentCurrency()}
+      />
+      <NexWidget storeSlug={data.store.slug} storeName={data.store.name} />
+    </>
   );
 }
 
