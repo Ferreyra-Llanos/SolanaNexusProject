@@ -1,11 +1,24 @@
 'use client';
 
-import { Check, CircleCheck, CircleX, Copy, ExternalLink, LoaderCircle, Wallet, X } from 'lucide-react';
+import {
+  Check,
+  CircleCheck,
+  CircleX,
+  Copy,
+  ExternalLink,
+  Info,
+  LoaderCircle,
+  TriangleExclamationPoint,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 
 import { formatUsdc } from '@/lib/solana';
 import type { CheckoutResponse, VerifyResponse } from '@/types/api';
+
+import { WalletPay } from './wallet-pay';
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -25,6 +38,8 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
   const [paid, setPaid] = useState<PaidResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [networkIssue, setNetworkIssue] = useState(false);
+  /** Explorer de una transferencia del monto exacto pero sin los datos del pedido. */
+  const [unlinkedUrl, setUnlinkedUrl] = useState<string | null>(null);
   const onPaidRef = useRef(onPaid);
 
   useEffect(() => {
@@ -59,6 +74,7 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
             setFailed(true);
             return;
           }
+          if (data.unlinkedPayment) setUnlinkedUrl(data.unlinkedPayment.explorerUrl);
         } else {
           // 503 (RPC caído) o 5xx: seguir intentando.
           setNetworkIssue(res.status >= 500);
@@ -113,10 +129,11 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
         ) : (
           <>
             <h2 id="payment-title" className="text-xl font-semibold">
-              Escanea para pagar
+              Paga tu pedido
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Usa una wallet compatible con Solana Pay (Phantom, Solflare) configurada en <strong>Devnet</strong>.
+              Escanea el QR con tu wallet o paga desde este navegador. Usa una wallet (Phantom, Solflare) configurada en{' '}
+              <strong>Devnet</strong>.
             </p>
 
             <div className="mt-5 flex justify-center">
@@ -129,12 +146,46 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
               {formatUsdc(checkout.totalUsdc)} <span className="text-lg font-medium">{checkout.currency}</span>
             </p>
 
+            <div className="mt-4">
+              <WalletPay solanaPayUrl={checkout.solanaPayUrl} />
+            </div>
+
+            {/* En el celular, el enlace solana: abre la app de la wallet (en PC las extensiones no lo manejan). */}
             <a
               href={checkout.solanaPayUrl}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              className="mt-3 flex items-center justify-center gap-1.5 text-xs text-zinc-500 underline hover:text-zinc-700 dark:hover:text-zinc-300"
             >
-              <Wallet className="size-4" aria-hidden /> Abrir en mi wallet
+              <Wallet className="size-3.5" aria-hidden /> ¿Estás en el celular? Abrir en la app de tu wallet
             </a>
+
+            {unlinkedUrl ? (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+              >
+                <p className="flex items-start gap-2 font-medium">
+                  <TriangleExclamationPoint className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  Llegó una transferencia por este monto, pero sin los datos del pedido.
+                </p>
+                <p className="mt-1 text-xs">
+                  Parece hecha con &quot;Enviar&quot; de la wallet, que no incluye el código del pedido, así que no
+                  podemos confirmarla automáticamente. Si fuiste tú, contacta a la tienda y comparte este enlace:{' '}
+                  <a href={unlinkedUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                    ver la transferencia
+                  </a>
+                  . Para que se confirme solo, paga con el QR o con &quot;Pagar con mi wallet&quot;.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-3 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  No pagues desde &quot;Enviar&quot; de tu wallet ni copiando la dirección: así el pago llega sin los
+                  datos del pedido y no se confirma solo. Escanea el QR desde el escáner principal de la wallet o usa
+                  &quot;Pagar con mi wallet&quot;.
+                </span>
+              </p>
+            )}
 
             <div
               className="mt-4 flex items-center justify-center gap-2 text-sm text-zinc-600 dark:text-zinc-400"

@@ -47,36 +47,65 @@ type FullInstruction = Instruction &
   InstructionWithAccounts<readonly AccountMeta[]> &
   InstructionWithData<ReadonlyUint8Array>;
 
-/** Pagador a partir de la respuesta base64 de `getTransaction`; null si no es una transferencia reconocible. */
-export function getTransferAuthority(response: { transaction: Base64EncodedDataResponse }): Address | null {
+/** Una transferencia leída de una transacción (SOL o token SPL). */
+export interface DecodedTransfer {
+  kind: 'sol' | 'token';
+  /** Dueño de los fondos (quien autorizó la transferencia). */
+  authority: Address;
+  /** SOL: la wallet destino. Token: la cuenta de tokens destino (ATA). */
+  destination: Address;
+  /** En unidades base: lamports o la unidad mínima del token. */
+  amount: bigint;
+  /** Todas las cuentas de la instrucción (incluye las references de Solana Pay). */
+  accounts: Address[];
+}
+
+/** Instrucciones de la respuesta base64 de `getTransaction`; null si no se puede decodificar. */
+export function decodeInstructions(response: { transaction: Base64EncodedDataResponse }) {
   try {
     const [base64] = response.transaction;
     const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(base64));
     const compiled = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
-    const instruction = decompileTransactionMessage(compiled).instructions.at(-1);
-    if (!instruction?.accounts || !instruction.data) return null;
-    const ix = instruction as FullInstruction;
-
-    if (ix.programAddress === SYSTEM_PROGRAM_ADDRESS) {
-      if (identifySystemInstruction(ix) !== SystemInstruction.TransferSol) return null;
-      return parseTransferSolInstruction(ix).accounts.source.address;
-    }
-
-    if (ix.programAddress === TOKEN_PROGRAM_ADDRESS || ix.programAddress === TOKEN_2022_PROGRAM_ADDRESS) {
-      switch (identifyTokenInstruction(ix)) {
-        case TokenInstruction.TransferChecked:
-          return parseTransferCheckedInstruction(ix).accounts.authority.address;
-        case TokenInstruction.Transfer:
-          return parseTransferInstruction(ix).accounts.authority.address;
-        default:
-          return null;
-      }
-    }
-    return null;
+    return decompileTransactionMessage(compiled).instructions;
   } catch {
-    // Transacción con formato inesperado (p. ej. tablas de direcciones): sin pagador.
+    // Formato inesperado (p. ej. transacciones con tablas de direcciones).
     return null;
   }
+}
+
+/** Interpreta una instrucción como transferencia de SOL o de token; null si es otra cosa. */
+export function parseTransfer(instruction: Instruction): DecodedTransfer | null {
+  if (!instruction.accounts || !instruction.data) return null;
+  const ix = instruction as FullInstruction;
+  const accounts = ix.accounts.map((a) => a.address);
+  try {
+    if (ix.programAddress === SYSTEM_PROGRAM_ADDRESS) {
+      if (identifySystemInstruction(ix) !== SystemInstruction.TransferSol) return null;
+      const { accounts: acc, data } = parseTransferSolInstruction(ix);
+      return { kind: 'sol', authority: acc.source.address, destination: acc.destination.address, amount: data.amount, accounts };
+    }
+    if (ix.programAddress === TOKEN_PROGRAM_ADDRESS || ix.programAddress === TOKEN_2022_PROGRAM_ADDRESS) {
+      switch (identifyTokenInstruction(ix)) {
+        case TokenInstruction.TransferChecked: {
+          const { accounts: acc, data } = parseTransferCheckedInstruction(ix);
+          return { kind: 'token', authority: acc.authority.address, destination: acc.destination.address, amount: data.amount, accounts };
+        }
+        case TokenInstruction.Transfer: {
+          const { accounts: acc, data } = parseTransferInstruction(ix);
+          return { kind: 'token', authority: acc.authority.address, destination: acc.destination.address, amount: data.amount, accounts };
+        }
+      }
+    }
+  } catch {
+    // Datos de instrucción malformados.
+  }
+  return null;
+}
+
+/** Pagador a partir de la respuesta base64 de `getTransaction`; null si no es una transferencia reconocible. */
+export function getTransferAuthority(response: { transaction: Base64EncodedDataResponse }): Address | null {
+  const last = decodeInstructions(response)?.at(-1);
+  return last ? (parseTransfer(last)?.authority ?? null) : null;
 }
 
 /**

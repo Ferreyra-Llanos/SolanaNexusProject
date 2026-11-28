@@ -54,6 +54,14 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [x] **Nex y las métricas del Nivel 1**: `getSalesPerformance` cubre la comparación entre períodos, la conversión y los días de stock.
 - [ ] **Zona horaria (parcial)**: los gráficos ya usan la zona horaria del navegador, pero las fechas del historial de órdenes y el período "hoy" de Nex siguen en UTC.
 
+## Pagos desde la wallet
+
+- [x] **"Pagar con mi wallet"** (idea de `solana-foundation/templates/kit/nextjs`): el modal detecta las wallets del navegador y paga con la misma transacción que el QR (`src/lib/solana-pay-tx.ts`). Usa `@solana/react` 6.10 y `@wallet-standard/react`, porque `@solana/pay` exige `@solana/kit` v6. Se rehízo el 28/11/2026: la primera versión se perdió por no estar commiteada.
+- [x] **Aviso y detección de pagos "sueltos"**: el modal advierte que no se pague desde "Enviar", y `/api/verify` detecta una transferencia del monto exacto a la tienda sin memo ni reference (`src/lib/solana-unlinked.ts`) y se lo explica al comprador. No confirma la orden: eso permitiría que cualquier pago del mismo monto cuente como venta.
+- [ ] **Probar "Pagar con mi wallet" con Phantom real**, en SOL y en USDC.
+- [ ] **Resolver pagos sueltos desde el panel**: hoy el comprador recibe el enlace para avisar a la tienda, pero el emprendedor no tiene cómo vincular esa transferencia a la orden. Se podría agregar en `/ventas`, marcándola como "confirmada manualmente" y no como verificada on-chain.
+- [ ] **Wallet integrada de Phantom** (`community/phantom-embedded-react`): compradores sin wallet, con login de Google, Apple o email.
+
 ## Seguridad
 
 - [ ] **Límite de preguntas de Nex en memoria**: `checkRateLimit` (`src/lib/ai-privacy.ts`) guarda los contadores en la memoria del proceso. Sirve con un solo servidor, pero en Vercel u otro hosting con varias instancias cada una tiene su propio contador, y además se reinicia con cada despliegue, así que el límite real puede ser varias veces mayor. Opción: guardar los contadores en una tabla de Supabase (con una función que cuente y registre en un solo paso) o usar Upstash Redis.

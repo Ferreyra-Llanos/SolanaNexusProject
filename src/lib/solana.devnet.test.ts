@@ -32,7 +32,8 @@ import {
 } from '@solana/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { generateOrderHash, generateReference, verifySolanaTransaction } from './solana';
+import { createSolanaPayUrl, generateOrderHash, generateReference, verifySolanaTransaction } from './solana';
+import { buildPaymentMessage } from './solana-pay-tx';
 
 const RPC_URL = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://api.devnet.solana.com';
 const WS_URL = RPC_URL.replace(/^http/, 'ws');
@@ -146,6 +147,27 @@ describe('Solana Pay en Devnet (pagos reales)', () => {
   it('rechaza si el destinatario no es la tienda', async () => {
     const result = await verifyEventually(rpc, reference, generateReference(), AMOUNT, orderHash);
     expect(result.status).toBe('INVALID');
+  });
+
+  it('confirma un pago armado desde la URL del QR (botón "Pagar con mi wallet")', async () => {
+    const payer = await loadPayer();
+    const ref = generateReference();
+    const hash = await generateOrderHash({
+      storeId: 'devnet-test',
+      referenceKey: ref,
+      recipientAddress: merchant,
+      totalUsdc: AMOUNT,
+      items: [{ product_id: 'p2', name: 'Otro producto', unit_price_usdc: AMOUNT, quantity: 1 }],
+    });
+    const url = createSolanaPayUrl({ recipient: merchant, amount: AMOUNT, reference: ref, memo: hash });
+
+    const message = await buildPaymentMessage(rpc, payer, url);
+    const transaction = await signTransactionMessageWithSigners(message);
+    assertIsTransactionWithBlockhashLifetime(transaction);
+    await sendAndConfirm(transaction, { commitment: 'confirmed' });
+
+    const result = await verifyEventually(rpc, ref, merchant, AMOUNT, hash);
+    expect(result).toEqual({ status: 'CONFIRMED', signature: getSignatureFromTransaction(transaction), payer: payer.address });
   });
 
   it('queda PENDING si nadie pagó con esa reference', async () => {

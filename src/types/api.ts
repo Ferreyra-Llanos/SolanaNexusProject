@@ -15,7 +15,16 @@ export interface CheckoutResponse {
 }
 
 export type VerifyResponse =
-  | { status: 'PENDING'; orderId: string; orderHash: string }
+  | {
+      status: 'PENDING';
+      orderId: string;
+      orderHash: string;
+      /**
+       * Se detectó una transferencia del monto exacto a la tienda, posterior a la
+       * orden, pero sin sus datos (memo y reference): no confirma la orden.
+       */
+      unlinkedPayment?: { explorerUrl: string };
+    }
   | { status: 'FAILED'; orderId: string; orderHash: string }
   | {
       status: 'PAID';

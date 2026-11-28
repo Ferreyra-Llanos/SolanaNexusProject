@@ -13,6 +13,7 @@ import {
   toMicroUnits,
   verifySolanaTransaction,
 } from '@/lib/solana';
+import { findUnlinkedTransfer } from '@/lib/solana-unlinked';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { VerifyResponse } from '@/types/api';
 import type { Order } from '@/types/database';
@@ -58,6 +59,44 @@ function scheduleReceipt(order: Order) {
       receiptsInFlight.delete(order.id);
     }
   });
+}
+
+// -----------------------------------------------------------------------------
+// Pagos "sueltos": transferencia del monto exacto pero sin memo ni reference
+// (p. ej. hecha con "Enviar" de la wallet). No confirman la orden; solo se le
+// avisa al comprador. La búsqueda cuesta varias consultas al RPC, así que se
+// limita: órdenes de 20 s a 2 h de antigüedad y una búsqueda cada 15 s por orden.
+// -----------------------------------------------------------------------------
+const UNLINKED_MIN_AGE_MS = 20_000;
+const UNLINKED_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const UNLINKED_RECHECK_MS = 15_000;
+const unlinkedChecks = new Map<string, { checkedAt: number; signature: string | null }>();
+
+async function checkUnlinkedPayment(order: Order): Promise<string | null> {
+  const age = Date.now() - new Date(order.created_at).getTime();
+  if (age < UNLINKED_MIN_AGE_MS || age > UNLINKED_MAX_AGE_MS) return null;
+
+  const cached = unlinkedChecks.get(order.id);
+  if (cached?.signature) return cached.signature;
+  if (cached && Date.now() - cached.checkedAt < UNLINKED_RECHECK_MS) return null;
+
+  if (unlinkedChecks.size > 1000) unlinkedChecks.clear(); // memoria acotada
+  unlinkedChecks.set(order.id, { checkedAt: Date.now(), signature: null });
+  try {
+    const signature = await findUnlinkedTransfer(getRpc(), {
+      recipient: order.recipient_address as Address,
+      amount: fromMicroUnits(toMicroUnits(order.total_usdc)),
+      mint: getPaymentMint(),
+      reference: order.reference_key as Address,
+      since: new Date(order.created_at),
+    });
+    unlinkedChecks.set(order.id, { checkedAt: Date.now(), signature });
+    if (signature) console.warn(`[verify] orden ${order.id}: llegó una transferencia sin memo ni reference`);
+    return signature;
+  } catch (error) {
+    console.error('[verify] no se pudo buscar transferencias sueltas', error);
+    return null;
+  }
 }
 
 function paidResponse(order: Order): VerifyResponse {
@@ -112,7 +151,13 @@ export async function POST(request: Request) {
     // que menciona la reference mientras el pago real todavía no llega.
     if (result.status !== 'CONFIRMED') {
       if (result.status === 'INVALID') console.warn(`[verify] orden ${orderId}: ${result.reason}`);
-      return Response.json({ status: 'PENDING', orderId, orderHash: order.order_hash } satisfies VerifyResponse);
+      const unlinked = await checkUnlinkedPayment(order);
+      return Response.json({
+        status: 'PENDING',
+        orderId,
+        orderHash: order.order_hash,
+        ...(unlinked ? { unlinkedPayment: { explorerUrl: explorerTxUrl(unlinked) } } : {}),
+      } satisfies VerifyResponse);
     }
 
     // Cliente anónimo (Nivel 2). Si falta CUSTOMER_REF_SECRET o no se pudo leer
