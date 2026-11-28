@@ -1,10 +1,23 @@
 'use client';
 
-import { ArrowLeft, ImageOff, LoaderCircle, Minus, Plus, ShieldCheck, ShoppingCart, Store, Trash, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ImageOff,
+  LoaderCircle,
+  Minus,
+  Plus,
+  ReceiptText,
+  ShieldCheck,
+  ShoppingCart,
+  Store,
+  Trash,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { saveOrder } from '@/lib/my-orders';
 import { formatUsdc, fromMicroUnits, toMicroUnits } from '@/lib/solana';
 import type { ApiErrorBody, CheckoutRequest, CheckoutResponse } from '@/types/api';
 import type { Product } from '@/types/database';
@@ -14,7 +27,7 @@ import { PaymentModal } from './payment-modal';
 type CatalogProduct = Pick<Product, 'id' | 'name' | 'description' | 'price_usdc' | 'stock' | 'image_url'>;
 
 interface StoreFrontProps {
-  store: { id: string; name: string; acceptsPayments: boolean };
+  store: { id: string; name: string; slug: string; acceptsPayments: boolean };
   products: CatalogProduct[];
   currency: 'USDC' | 'SOL';
 }
@@ -69,6 +82,16 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
       }
       setCheckout(data);
       setCartOpen(false);
+      // "Mis pedidos" en este dispositivo: se guarda al crear la orden, así el
+      // comprador la encuentra aunque cierre el modal antes de la confirmación.
+      saveOrder({
+        orderId: data.orderId,
+        storeName: store.name,
+        storeSlug: store.slug,
+        totalUsdc: data.totalUsdc,
+        currency: data.currency,
+        createdAt: new Date().toISOString(),
+      });
     } catch {
       setCheckoutError('Error de conexión. Intenta de nuevo.');
     } finally {
@@ -96,6 +119,14 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
             <Store className="size-6 shrink-0 text-violet-600" aria-hidden />
             <h1 className="truncate text-lg font-semibold">{store.name}</h1>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/mis-pedidos"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            <ReceiptText className="size-4" aria-hidden />
+            <span className="hidden sm:inline">Mis pedidos</span>
+          </Link>
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -107,6 +138,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
               <span className="rounded-full bg-white px-2 text-xs font-semibold text-violet-700">{itemCount}</span>
             )}
           </button>
+          </div>
         </div>
       </header>
 

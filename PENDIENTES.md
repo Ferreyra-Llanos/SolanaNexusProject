@@ -6,7 +6,7 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 - [ ] **Crear `.env.local`** a partir de `.env.example`, con las claves reales de Supabase (y la de IA para el Paso 5).
 - [ ] **Ejecutar `supabase/schema.sql`** en Supabase. Si ya se había ejecutado una versión anterior, volver a ejecutarlo para que agregue `orders.recipient_address`.
-- [ ] **Probar el flujo completo en Devnet**: checkout → pagar con una wallet (Phantom/Solflare en Devnet) → `/api/verify` marca `PAID` y descuenta stock. Hasta ahora solo se probó la validación de los endpoints, sin Supabase real.
+- [x] **Probar el flujo completo en Devnet**: hecho el 28/11/2026 con Phantom en el celular (orden pagada, con firma y cliente anónimo).
 - [ ] **Regenerar `src/types/database.ts`** con `npx supabase gen types typescript --project-id <ref>` cuando el proyecto esté enlazado. Hoy está escrito a mano.
 
 ## Lógica de pagos
@@ -17,7 +17,7 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 ## Tienda pública (Paso 4)
 
-- [ ] **Probar la tienda en un navegador**: el carrito, el modal con el QR y el comprobante solo se probaron por HTML y por API, contra un Supabase falso. Falta hacer clic en el flujo real y pagar con una wallet en Devnet.
+- [x] **Probar la tienda en un navegador**: hecho el 28/11/2026 (carrito, modal y pago real en Devnet).
 - [ ] **404 real para tiendas inexistentes**: `/tienda/<slug-que-no-existe>` muestra "no encontrada" pero responde HTTP 200, porque `notFound()` se llama dentro del `<Suspense>` (streaming con `cacheComponents`). Opción: validar el slug antes del streaming o en `src/proxy.ts`.
 - [ ] **Cerrar el modal antes de la confirmación**: si el comprador paga y cierra el modal antes de que llegue la confirmación, la orden se confirma igual en el siguiente `/api/verify`, pero el comprador ya no ve el comprobante y su carrito no se vacía. Opción: guardar el `orderId` pendiente en `localStorage` y retomarlo.
 - [x] **Página de inicio**: `/` ya es una portada mínima con acceso al panel (Paso 5).
@@ -39,7 +39,7 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 
 - [x] **Vitest**: `npm test` ejecuta 35 pruebas unitarias (montos, hash, URL de Solana Pay, métricas y validaciones de formularios). El cliente de Supabase falso está en `src/test/fake-supabase.ts`.
 - [ ] **Cargar la billetera de prueba de Devnet**: `npm run test:devnet` envía pagos reales y los verifica, pero el faucet automático de Devnet está deshabilitado (HTTP 410). Cargar SOL de prueba en la dirección que muestra la prueba (se guarda en `.devnet-payer.json`, ignorado por git) desde faucet.solana.com o desde Phantom en Devnet, y volver a ejecutar.
-- [ ] **Compra real con Phantom**: checkout, QR, pago, `/api/verify` y estadísticas de punta a punta con dos cuentas de Phantom, que la prueba de Devnet no cubre porque no pasa por Supabase.
+- [x] **Compra real con Phantom**: hecha el 28/11/2026 de punta a punta (checkout → "Pagar con mi wallet" → `/api/verify` → `/ventas`).
 - [ ] **Pruebas de las rutas de API**: `/api/checkout` y `/api/verify` todavía no tienen pruebas automáticas.
 
 ## Estadísticas de ventas
@@ -48,7 +48,7 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [ ] **Probar el Nivel 1 con ventas reales**: el cálculo se probó con datos falsos y los gráficos con una vista previa. Falta verlo con pagos reales en Devnet.
 - [x] **Nivel 2: clientes anónimos**: `orders.customer_ref` (HMAC por tienda, nunca la wallet), sección Clientes en `/ventas`, herramientas de Nex (`getCustomerSummary`, `getTopCustomers`, `getSalesPerformance`), aviso al comprador en el modal de pago, `npm run db:backfill-customers` y `npm run db:check`.
 - [ ] **Aplicar la v4 en cada Supabase**: ejecutar `schema.sql` (v4), agregar `CUSTOMER_REF_SECRET` en `.env.local` y confirmar con `npm run db:check`. Lo hace cada persona del equipo en su propia base.
-- [ ] **Probar el Nivel 2 con pagos reales**: dos compras en Devnet con la misma cuenta de Phantom deben aparecer como un cliente recurrente. La lectura del pagador se probó con transacciones armadas en las pruebas, no con un pago real.
+- [x] **Probar el Nivel 2 con pagos reales**: el 28/11/2026, dos compras con la misma cuenta de Phantom quedaron con la misma huella (Cliente #6D82DE) y aparece como recurrente.
 - [ ] **Zona horaria de "Cliente desde"**: la tabla de mejores clientes muestra esa fecha en UTC.
 - [ ] **Nivel 3: reporte de ventas verificable**: PDF o CSV del período con el hash y la firma de cada venta, para bancos, inversores o contadores.
 - [x] **Nex y las métricas del Nivel 1**: `getSalesPerformance` cubre la comparación entre períodos, la conversión y los días de stock.
@@ -59,10 +59,19 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [x] **"Pagar con mi wallet"** (idea de `solana-foundation/templates/kit/nextjs`): el modal detecta las wallets del navegador y paga con la misma transacción que el QR (`src/lib/solana-pay-tx.ts`). Usa `@solana/react` 6.10 y `@wallet-standard/react`, porque `@solana/pay` exige `@solana/kit` v6. Se rehízo el 28/11/2026: la primera versión se perdió por no estar commiteada.
 - [x] **Aviso y detección de pagos "sueltos"**: el modal advierte que no se pague desde "Enviar", y `/api/verify` detecta una transferencia del monto exacto a la tienda sin memo ni reference (`src/lib/solana-unlinked.ts`) y se lo explica al comprador. No confirma la orden: eso permitiría que cualquier pago del mismo monto cuente como venta.
 - [x] **Quitado el enlace `solana:` del modal**: en las pruebas del 28/11/2026, Phantom en el celular lo abrió como un envío común (transacción legacy sin memo ni reference) y los pagos no se pudieron confirmar. En el celular, fuera de Phantom, se ofrece "Abrir la tienda en Phantom" (`phantom.app/ul/browse/…`). Confirmar con una prueba que esa era la causa.
-- [ ] **Probar "Pagar con mi wallet" con Phantom real**, en SOL y en USDC.
+- [x] **"Pagar con mi wallet" con Phantom real en SOL**: funciona desde el navegador de Phantom en el celular. La wallet solo firma y la página envía a Devnet, porque con firmar y enviar en la wallet el pago no llegaba a Devnet.
+- [ ] **Probar "Pagar con mi wallet" en USDC y en la PC** (extensión de Phantom o Solflare).
 - [ ] **Escanear el QR con Phantom**: falta comprobar si el escáner de Phantom respeta el memo y la reference. Si no lo hace, el QR solo sirve para wallets que sí los respeten.
 - [ ] **Resolver pagos sueltos desde el panel**: hoy el comprador recibe el enlace para avisar a la tienda, pero el emprendedor no tiene cómo vincular esa transferencia a la orden. Se podría agregar en `/ventas`, marcándola como "confirmada manualmente" y no como verificada on-chain.
 - [ ] **Wallet integrada de Phantom** (`community/phantom-embedded-react`): compradores sin wallet, con login de Google, Apple o email.
+
+## Registro del comprador
+
+- [x] **Comprobante público `/pedido/<id>`**: detalle del pedido, estado, hash y transacción; "Verificar en Solana" recalcula el hash en el navegador y lo comprueba on-chain; copiar enlace, imprimir o guardar PDF. No muestra el cliente anónimo y no se indexa. Probado con las compras reales del 28/11/2026.
+- [x] **"Mis pedidos" en este dispositivo** (`/mis-pedidos`, `src/lib/my-orders.ts`): se guarda al crear la orden, solo en el navegador.
+- [ ] **"Mis compras" con la wallet**: el comprador firma un mensaje para demostrar que la wallet es suya y ve sus pedidos desde cualquier dispositivo, calculando su huella en cada tienda. Mantiene la privacidad del Nivel 2.
+- [ ] **Comprobante por email** (opcional): requiere pedir y guardar el email del comprador.
+- [ ] **El enlace del comprobante da acceso al pedido**: cualquiera con el enlace lo ve. Es aceptable porque el ID es imposible de adivinar y no muestra datos personales, pero no es una autenticación.
 
 ## Seguridad
 

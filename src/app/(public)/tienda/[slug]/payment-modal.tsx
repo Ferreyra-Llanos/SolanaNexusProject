@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Info,
   LoaderCircle,
+  ReceiptText,
   TriangleExclamationPoint,
   X,
 } from 'lucide-react';
@@ -235,10 +236,22 @@ function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid
       <p className="mt-2 text-xs text-zinc-500">{PRIVACY_NOTICE}</p>
 
       <a
+        href={`/pedido/${checkout.orderId}`}
+        target="_blank"
+        rel="noopener"
+        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-3 font-medium text-white hover:bg-violet-700"
+      >
+        <ReceiptText className="size-4" aria-hidden /> Ver mi comprobante
+      </a>
+      <p className="mt-2 text-center text-xs text-zinc-500">
+        Quedó guardado en <span className="font-medium">Mis pedidos</span> en este dispositivo. Guarda el enlace del
+        comprobante para verlo desde cualquier lugar.
+      </p>
+      <a
         href={paid.explorerUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-3 font-medium text-white hover:bg-violet-700"
+        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
       >
         Ver en Solana Explorer <ExternalLink className="size-4" aria-hidden />
       </a>

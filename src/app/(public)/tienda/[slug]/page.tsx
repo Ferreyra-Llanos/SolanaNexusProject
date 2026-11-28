@@ -61,7 +61,12 @@ async function StoreContent({ params }: { params: PageProps<'/tienda/[slug]'>['p
   return (
     <>
       <StoreFront
-        store={{ id: data.store.id, name: data.store.name, acceptsPayments: Boolean(data.store.wallet_address) }}
+        store={{
+          id: data.store.id,
+          name: data.store.name,
+          slug: data.store.slug,
+          acceptsPayments: Boolean(data.store.wallet_address),
+        }}
         products={data.products}
         currency={getPaymentCurrency()}
       />

@@ -22,9 +22,14 @@ export default function TiendasPage() {
           <Link href="/" className="text-sm font-bold tracking-wide text-violet-600">
             EMPRENDECHAIN
           </Link>
-          <Link href="/login" className="text-sm text-zinc-600 hover:underline dark:text-zinc-400">
-            ¿Tienes un emprendimiento? Crea tu tienda
-          </Link>
+          <div className="flex items-center gap-4 text-sm">
+            <Link href="/mis-pedidos" className="text-zinc-600 hover:underline dark:text-zinc-400">
+              Mis pedidos
+            </Link>
+            <Link href="/login" className="hidden text-zinc-600 hover:underline sm:inline dark:text-zinc-400">
+              ¿Tienes un emprendimiento? Crea tu tienda
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">
