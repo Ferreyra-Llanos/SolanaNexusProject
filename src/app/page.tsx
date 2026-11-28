@@ -23,12 +23,20 @@ export default function Home() {
           Para emprendedores y pymes: publica tus productos, cobra con Solana Pay y lleva un registro auditable de cada
           venta.
         </p>
-        <Link
-          href="/login"
-          className="mt-8 inline-flex rounded-lg bg-violet-600 px-6 py-3 font-medium text-white hover:bg-violet-700"
-        >
-          Ingresar al panel
-        </Link>
+        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <Link
+            href="/tiendas"
+            className="inline-flex justify-center rounded-lg bg-violet-600 px-6 py-3 font-medium text-white hover:bg-violet-700"
+          >
+            Explorar tiendas
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex justify-center rounded-lg border border-zinc-300 px-6 py-3 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            Soy emprendedor: ingresar al panel
+          </Link>
+        </div>
       </div>
       <ul className="mx-auto mt-16 grid max-w-4xl gap-4 sm:grid-cols-3">
         {FEATURES.map(({ icon: Icon, title, text }) => (

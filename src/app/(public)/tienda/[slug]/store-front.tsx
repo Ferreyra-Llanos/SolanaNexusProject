@@ -1,6 +1,7 @@
 'use client';
 
-import { ImageOff, LoaderCircle, Minus, Plus, ShieldCheck, ShoppingCart, Store, Trash, X } from 'lucide-react';
+import { ArrowLeft, ImageOff, LoaderCircle, Minus, Plus, ShieldCheck, ShoppingCart, Store, Trash, X } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -85,6 +86,13 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
       <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
+            <Link
+              href="/tiendas"
+              aria-label="Volver a todas las tiendas"
+              className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
             <Store className="size-6 shrink-0 text-violet-600" aria-hidden />
             <h1 className="truncate text-lg font-semibold">{store.name}</h1>
           </div>

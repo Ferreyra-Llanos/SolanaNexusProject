@@ -76,6 +76,19 @@ create index if not exists orders_store_id_created_at_idx on public.orders (stor
 create index if not exists orders_store_id_status_idx     on public.orders (store_id, status);
 
 -- =============================================================================
+-- Privilegios de tabla
+-- =============================================================================
+-- Los proyectos nuevos de Supabase no otorgan acceso automático a las tablas
+-- creadas por SQL. Estos GRANT abren la puerta y las políticas RLS de abajo
+-- deciden qué filas ve cada uno.
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select                         on public.stores, public.products to anon;
+grant select, insert, update, delete on public.stores, public.products to authenticated;
+grant select                         on public.orders                  to authenticated;
+grant select, insert, update, delete on public.stores, public.products, public.orders to service_role;
+
+-- =============================================================================
 -- Row Level Security
 -- =============================================================================
 -- Modelo de acceso:

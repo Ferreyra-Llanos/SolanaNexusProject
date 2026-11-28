@@ -21,6 +21,8 @@ Cosas que quedaron para después de cada paso del MVP. Marca con `[x]` lo que se
 - [ ] **404 real para tiendas inexistentes**: `/tienda/<slug-que-no-existe>` muestra "no encontrada" pero responde HTTP 200, porque `notFound()` se llama dentro del `<Suspense>` (streaming con `cacheComponents`). Opción: validar el slug antes del streaming o en `src/proxy.ts`.
 - [ ] **Cerrar el modal antes de la confirmación**: si el comprador paga y cierra el modal antes de que llegue la confirmación, la orden se confirma igual en el siguiente `/api/verify`, pero el comprador ya no ve el comprobante y su carrito no se vacía. Opción: guardar el `orderId` pendiente en `localStorage` y retomarlo.
 - [x] **Página de inicio**: `/` ya es una portada mínima con acceso al panel (Paso 5).
+- [x] **Directorio de tiendas**: `/tiendas` lista todas las tiendas con buscador.
+- [ ] **Mejoras del directorio**: el buscador filtra solo por nombre, en el navegador y sobre un máximo de 500 tiendas. Aparecen también tiendas sin productos o sin billetera (marcadas con "Aún no acepta pagos"). Más adelante: búsqueda en el servidor, paginación, categorías y una imagen o logo por tienda.
 
 ## Dashboard y asistente (Paso 5)
 
