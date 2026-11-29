@@ -2,12 +2,14 @@
 
 import {
   Check,
+  ChevronDown,
   CircleCheck,
   CircleX,
   Copy,
   ExternalLink,
   Info,
   LoaderCircle,
+  QrCode,
   ReceiptText,
   TriangleExclamationPoint,
   X,
@@ -132,23 +134,45 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
               Paga tu pedido
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Escanea el QR con tu wallet o paga desde este navegador. Usa una wallet (Phantom, Solflare) configurada en{' '}
-              <strong>Devnet</strong>.
+              Paga desde este navegador con una wallet (Phantom, Solflare) configurada en <strong>Devnet</strong>.
             </p>
 
-            <div className="mt-5 flex justify-center">
-              <div className="rounded-xl bg-white p-3 ring-1 ring-zinc-200">
-                <QRCodeSVG value={checkout.solanaPayUrl} size={232} level="M" marginSize={0} />
-              </div>
-            </div>
-
-            <p className="mt-4 text-center text-3xl font-bold tabular-nums">
+            <p className="mt-5 text-center text-3xl font-bold tabular-nums">
               {formatUsdc(checkout.totalUsdc)} <span className="text-lg font-medium">{checkout.currency}</span>
             </p>
 
             <div className="mt-4">
               <WalletPay solanaPayUrl={checkout.solanaPayUrl} />
             </div>
+
+            {/*
+              El QR (transfer request) queda como alternativa: en las pruebas, algunas wallets
+              enviaron el pago sin memo ni reference y no se pudo confirmar. La solución definitiva
+              es una "transaction request", que requiere el sitio desplegado con HTTPS.
+            */}
+            <details className="group mt-4 rounded-lg border border-zinc-200 dark:border-zinc-800">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60 [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2">
+                  <QrCode className="size-4" aria-hidden />
+                  ¿Pagas desde otro dispositivo? Mostrar QR
+                </span>
+                <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="px-3 pb-3">
+                <p className="mt-1 flex items-start gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  <TriangleExclamationPoint className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>
+                    Experimental: algunas wallets envían el pago sin los datos del pedido y no se confirma solo.
+                    Si puedes, usa &quot;Pagar con mi wallet&quot;.
+                  </span>
+                </p>
+                <div className="mt-3 flex justify-center">
+                  <div className="rounded-xl bg-white p-3 ring-1 ring-zinc-200">
+                    <QRCodeSVG value={checkout.solanaPayUrl} size={200} level="M" marginSize={0} />
+                  </div>
+                </div>
+              </div>
+            </details>
 
             {/*
               No se ofrece el enlace `solana:` (deep link): en las pruebas, Phantom lo abrió como un
