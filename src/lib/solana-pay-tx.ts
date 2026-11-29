@@ -7,11 +7,14 @@
  * las pruebas (firma una billetera de prueba). Al salir de la misma URL que el
  * QR, /api/verify la valida exactamente igual que un pago escaneado.
  */
-import { createTransfer, parseURL } from '@solana/pay';
+import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token';
+import { CreateTransferError, createTransfer, parseURL } from '@solana/pay';
 import {
   appendTransactionMessageInstructions,
   createTransactionMessage,
+  isSolanaError,
   pipe,
+  SOLANA_ERROR__ACCOUNTS__ACCOUNT_NOT_FOUND,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash,
   type GetAccountInfoApi,
@@ -29,13 +32,31 @@ export async function buildPaymentMessage(rpc: PaymentRpc, payer: TransactionSig
     throw new Error('La URL no es un pago Solana Pay con monto');
   }
 
-  const instructions = await createTransfer(rpc, payer, {
-    recipient: fields.recipient,
-    amount: fields.amount,
-    splToken: fields.splToken,
-    reference: fields.reference,
-    memo: fields.memo,
-  });
+  let instructions;
+  try {
+    instructions = await createTransfer(rpc, payer, {
+      recipient: fields.recipient,
+      amount: fields.amount,
+      splToken: fields.splToken,
+      reference: fields.reference,
+      memo: fields.memo,
+    });
+  } catch (error) {
+    // @solana/pay lee las cuentas de token con fetchToken, que lanza "cuenta no
+    // encontrada" antes de llegar a sus propios errores "sender/recipient not
+    // initialized". Pasa cuando una wallet nunca tuvo ese token (p. ej. USDC).
+    if (fields.splToken && isSolanaError(error, SOLANA_ERROR__ACCOUNTS__ACCOUNT_NOT_FOUND)) {
+      const [recipientAta] = await findAssociatedTokenPda({
+        owner: fields.recipient,
+        mint: fields.splToken,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      });
+      throw new CreateTransferError(
+        error.context.address === recipientAta ? 'recipient not initialized' : 'sender not initialized',
+      );
+    }
+    throw error;
+  }
 
   const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
   return pipe(

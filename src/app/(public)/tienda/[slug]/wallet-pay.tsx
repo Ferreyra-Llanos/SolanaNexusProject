@@ -47,7 +47,34 @@ function friendlyError(error: unknown): string {
     }
   }
   if (/reject|denied|cancel/i.test(message)) return 'Cancelaste el pago en tu wallet.';
-  return 'La wallet no pudo enviar el pago. Revisa que esté en la red Devnet e intenta de nuevo.';
+
+  // Errores de la simulación previa al envío (preflight) del RPC.
+  const detail = errorDetail(error);
+  if (/no record of a prior credit|AccountNotFound/i.test(detail)) {
+    return 'Tu wallet no tiene SOL en Devnet para pagar la comisión. Cárgalo gratis en faucet.solana.com.';
+  }
+  if (/insufficient (lamports|funds)/i.test(detail)) {
+    return 'Tu wallet no tiene saldo suficiente en Devnet para este pago y su comisión.';
+  }
+  if (/blockhash not found|BlockhashNotFound/i.test(detail)) {
+    return 'La transacción venció antes de enviarse. Toca "Pagar con mi wallet" de nuevo.';
+  }
+  const short = detail.length > 160 ? `${detail.slice(0, 160)}…` : detail;
+  return `La wallet no pudo enviar el pago. Revisa que esté en la red Devnet e intenta de nuevo.${short ? ` (Detalle: ${short})` : ''}`;
+}
+
+/** Junta el mensaje, la causa y los logs de simulación de un error del RPC o de la wallet. */
+function errorDetail(error: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; current && depth < 4; depth++) {
+    if (current instanceof Error) parts.push(current.message);
+    else parts.push(String(current));
+    const ctx = (current as { context?: { logs?: unknown; __code?: unknown } }).context;
+    if (ctx && Array.isArray(ctx.logs)) parts.push(ctx.logs.join(' | '));
+    current = (current as { cause?: unknown }).cause;
+  }
+  return parts.filter(Boolean).join(' — ');
 }
 
 export function WalletPay({ solanaPayUrl, disabled }: { solanaPayUrl: string; disabled?: boolean }) {
