@@ -1,8 +1,18 @@
 @import "tailwindcss";
 
+/*
+ * El diseño de VERTICE es claro. Por defecto Tailwind activa las clases `dark:`
+ * con el modo oscuro del sistema, y eso dejaba partes oscuras con texto oscuro.
+ * Con esta variante, `dark:` solo se aplica dentro de un elemento con la clase
+ * `.dark`, que el sitio no usa: todo queda siempre en modo claro.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #fffdfb;
   --foreground: #211541;
+  /* Controles nativos (campos, barras de desplazamiento) también en claro. */
+  color-scheme: light;
 }
 
 @theme inline {

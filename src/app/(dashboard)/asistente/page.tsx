@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { requireStore } from '@/lib/auth';
+import { T } from '@/lib/i18n/client';
 
 import { AssistantChat } from './assistant-chat';
 
@@ -13,7 +14,7 @@ export default function AsistentePage() {
       <div>
         <h1 className="text-2xl font-semibold">Nex</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Tu asistente de ventas. Pregúntale por tus ingresos, productos más vendidos o stock: las cifras salen de tus datos reales.
+          <T k="assist.lead" />
         </p>
       </div>
       <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />}>

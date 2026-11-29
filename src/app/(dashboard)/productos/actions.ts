@@ -7,7 +7,7 @@ import { requireStore } from '@/lib/auth';
 import type { MessageKey } from '@/lib/i18n/messages';
 import { getServerT } from '@/lib/i18n/server';
 import { STORE_MEDIA_BUCKET } from '@/lib/store-media';
-import { firstIssue, formFields, productSchema, storeCoverSchema, storeDescriptionSchema, walletSchema } from '@/lib/validation';
+import { firstIssue, formFields, productSchema, storeCoverSchema, storeDescriptionSchema, storeSchema, walletSchema } from '@/lib/validation';
 import type { ActionState } from '@/types/forms';
 
 /**
@@ -89,6 +89,29 @@ export async function updateStoreCover(_prev: ActionState, formData: FormData): 
   revalidatePath('/tiendas');
   revalidatePath(`/tienda/${store.slug}`);
   return { success: parsed.data ? t('prod.ok.cover') : t('prod.ok.coverRemoved') };
+}
+
+/**
+ * Cambia el nombre visible de la tienda. El slug (la URL) no cambia, así que los
+ * enlaces compartidos siguen funcionando. El hash de las órdenes no incluye el
+ * nombre: los comprobantes y su verificación on-chain no se ven afectados.
+ */
+export async function updateStoreName(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase, store } = await requireStore();
+  const { t } = await getServerT();
+  const parsed = storeSchema.shape.name.safeParse(String(formData.get('name') ?? ''));
+  if (!parsed.success) return { error: await issueMessage(parsed.error, {}, 'onb.err.name') };
+  if (parsed.data === store.name) return { success: t('storeName.ok') };
+
+  const { error } = await supabase.from('stores').update({ name: parsed.data }).eq('id', store.id);
+  if (error) {
+    console.error('[updateStoreName]', error);
+    return { error: t('storeName.err') };
+  }
+  revalidatePath('/productos');
+  revalidatePath('/tiendas');
+  revalidatePath(`/tienda/${store.slug}`);
+  return { success: t('storeName.ok') };
 }
 
 export async function updateStoreDescription(_prev: ActionState, formData: FormData): Promise<ActionState> {

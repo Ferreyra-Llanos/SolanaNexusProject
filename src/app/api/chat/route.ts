@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { jsonError } from '@/lib/api';
 import { FAST_REASONING, getChatModel } from '@/lib/ai';
 import { redactSensitive, sanitizeChatMessages } from '@/lib/ai-privacy';
+import { getRequestLocale } from '@/lib/i18n/server';
 import { expireStalePendingOrders } from '@/lib/order-expiry';
 import { checkPersistentRateLimit } from '@/lib/rate-limit';
 import {
@@ -211,13 +212,17 @@ export async function POST(request: Request) {
   }
 
   const today = businessDateKey();
+  const locale = await getRequestLocale();
   const result = streamText({
     model,
     instructions: [
       `Eres Nex, el asistente de ventas de VERTICE. Ayudas al dueño de la tienda "${redactSensitive(store.name)}", que cobra en ${getPaymentCurrency()} con Solana Pay (Devnet).`,
       `Fecha actual (${BUSINESS_TIME_ZONE}): ${today}. "Hoy" y los días se cuentan en esa zona horaria.`,
       'Si te preguntan quién eres, di que eres Nex, el asistente de VERTICE. No menciones qué empresa o modelo de IA hay detrás.',
-      'Responde en español, de forma breve y práctica, en texto plano: sin Markdown (nada de **, # ni tablas). Para listas usa guiones.',
+      locale === 'en'
+        ? 'El dueño eligió el panel en inglés: responde en inglés (salvo que te escriba en otro idioma; entonces usa el suyo). Traduce las etiquetas de período que devuelvan las herramientas.'
+        : 'Responde en el idioma en que te escriba el dueño; por defecto, en español.',
+      'Sé breve y práctico, en texto plano: sin Markdown (nada de **, # ni tablas). Para listas usa guiones.',
       'REGLA PRINCIPAL: nunca inventes cifras. Cualquier dato de ventas, ingresos, productos o stock debe salir de una herramienta.',
       'Si una herramienta devuelve cero ventas o una lista vacía, dilo tal cual. Si la pregunta no se puede responder con las herramientas, explica qué datos sí puedes consultar.',
       'Los montos vienen como texto con 6 decimales; muéstralos con 2 decimales y la moneda.',

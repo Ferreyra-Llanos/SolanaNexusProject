@@ -2,17 +2,16 @@
 
 import { useMemo } from 'react';
 
+import { useLocale, useT } from '@/lib/i18n/client';
 import { formatUsdc, fromMicroUnits, toMicroUnits } from '@/lib/solana';
 
 import { ColumnChart, type ColumnDatum } from './column-chart';
 import { buildTimeBuckets, makePartsGetter, useTimeZone } from './time-buckets';
 
-const WEEKDAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const WEEKDAY_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
-}
+const WEEKDAYS = {
+  es: { short: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], long: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] },
+  en: { short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], long: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] },
+} as const;
 
 /** Marca del eje en moneda: hasta 2 decimales, sin ceros sobrantes. */
 function formatMoneyTick(value: number) {
@@ -31,10 +30,13 @@ export function SalesTimeCharts({
   currency: string;
 }) {
   const timeZone = useTimeZone();
+  const t = useT();
+  const locale = useLocale();
 
   const { revenueSeries, weekdaySeries, hourSeries, bucketName } = useMemo(() => {
     const getParts = makePartsGetter(timeZone);
-    const { bucketName, buckets, bucketOf } = buildTimeBuckets(days, until, getParts);
+    const { bucketName, buckets, bucketOf } = buildTimeBuckets(days, until, getParts, locale);
+    const salesLabel = (n: number) => t(n === 1 ? 'chart.sales.one' : 'chart.sales.other', { count: n });
 
     const revenueByBucket = buckets.map(() => 0n);
     const salesByWeekday = Array<number>(7).fill(0);
@@ -56,51 +58,51 @@ export function SalesTimeCharts({
 
     const weekdaySeries: ColumnDatum[] = salesByWeekday.map((count, i) => ({
       key: String(i),
-      axisLabel: WEEKDAY_SHORT[i],
-      label: WEEKDAY_LONG[i],
+      axisLabel: WEEKDAYS[locale].short[i],
+      label: WEEKDAYS[locale].long[i],
       value: count,
-      valueLabel: plural(count, 'venta', 'ventas'),
+      valueLabel: salesLabel(count),
     }));
 
     const hourSeries: ColumnDatum[] = salesByHour.map((count, h) => ({
       key: String(h),
       axisLabel: `${h}`,
-      label: `${String(h).padStart(2, '0')}:00 a ${String(h).padStart(2, '0')}:59`,
+      label: t('chart.hourRange', { from: `${String(h).padStart(2, '0')}:00`, to: `${String(h).padStart(2, '0')}:59` }),
       value: count,
-      valueLabel: plural(count, 'venta', 'ventas'),
+      valueLabel: salesLabel(count),
     }));
 
     return { revenueSeries, weekdaySeries, hourSeries, bucketName };
-  }, [sales, days, until, currency, timeZone]);
+  }, [sales, days, until, currency, timeZone, t, locale]);
 
   const countTick = (v: number) => String(v);
 
   return (
     <div className="space-y-4">
       <ColumnChart
-        title={`Ingresos por ${bucketName} (${currency})`}
+        title={t('chart.revenueBy', { bucket: bucketName, currency })}
         data={revenueSeries}
         formatTick={formatMoneyTick}
-        valueHeader={`Ingresos (${currency})`}
+        valueHeader={t('chart.revenueHeader', { currency })}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <ColumnChart
-          title="Ventas por día de la semana"
+          title={t('chart.byWeekday')}
           data={weekdaySeries}
           formatTick={countTick}
-          valueHeader="Ventas"
+          valueHeader={t('chart.salesHeader')}
           integerTicks
         />
         <ColumnChart
-          title="Ventas por hora del día"
+          title={t('chart.byHour')}
           data={hourSeries}
           formatTick={countTick}
-          valueHeader="Ventas"
+          valueHeader={t('chart.salesHeader')}
           maxAxisLabels={8}
           integerTicks
         />
       </div>
-      <p className="text-xs text-zinc-500">Horarios del negocio ({timeZone}).</p>
+      <p className="text-xs text-zinc-500">{t('chart.timezone', { zone: timeZone })}</p>
     </div>
   );
 }

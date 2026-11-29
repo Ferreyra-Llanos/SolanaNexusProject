@@ -1,6 +1,7 @@
 'use client';
 
 import { BUSINESS_TIME_ZONE } from '@/lib/business-time';
+import { translate, type Locale } from '@/lib/i18n/messages';
 
 /**
  * Agrupación de fechas por día/semana en la zona horaria del negocio,
@@ -45,13 +46,14 @@ export function makePartsGetter(timeZone: string) {
 }
 
 /** Etiquetas de un día YYYY-MM-DD (ya expresado en la zona local). */
-export function dayLabels(dayKey: string) {
+export function dayLabels(dayKey: string, locale: Locale = 'es') {
   // Se formatea en UTC al mediodía para que la fecha no se corra al formatear.
   const date = new Date(`${dayKey}T12:00:00Z`);
   const opts = { timeZone: 'UTC' } as const;
+  const intl = locale === 'en' ? 'en-US' : 'es';
   return {
-    short: date.toLocaleDateString('es', { ...opts, day: '2-digit', month: '2-digit' }),
-    long: date.toLocaleDateString('es', { ...opts, weekday: 'long', day: 'numeric', month: 'long' }),
+    short: date.toLocaleDateString(intl, { ...opts, day: '2-digit', month: '2-digit' }),
+    long: date.toLocaleDateString(intl, { ...opts, weekday: 'long', day: 'numeric', month: 'long' }),
   };
 }
 
@@ -66,7 +68,7 @@ export interface TimeBucket {
  * contadas desde hoy hacia atrás (90 días). `bucketOf(dayKey)` devuelve el
  * índice del tramo de un día, o -1 si queda fuera del período.
  */
-export function buildTimeBuckets(days: number, until: string, getParts: (d: Date) => LocalParts) {
+export function buildTimeBuckets(days: number, until: string, getParts: (d: Date) => LocalParts, locale: Locale = 'es') {
   const untilMs = new Date(until).getTime();
   const dayKeys: string[] = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -76,10 +78,10 @@ export function buildTimeBuckets(days: number, until: string, getParts: (d: Date
 
   const indexByDay = new Map<string, number>();
   let buckets: TimeBucket[];
-  let bucketName: 'día' | 'semana';
+  let bucketName: string;
 
   if (days > 31) {
-    bucketName = 'semana';
+    bucketName = translate(locale, 'chart.week');
     const weeks: string[][] = [];
     [...dayKeys].reverse().forEach((key, idx) => {
       const w = Math.floor(idx / 7);
@@ -88,15 +90,15 @@ export function buildTimeBuckets(days: number, until: string, getParts: (d: Date
     weeks.reverse();
     buckets = weeks.map((keys, i) => {
       keys.forEach((k) => indexByDay.set(k, i));
-      const first = dayLabels(keys[0]);
-      const last = dayLabels(keys[keys.length - 1]);
-      return { key: keys[0], axisLabel: first.short, label: `Semana del ${first.long} al ${last.long}` };
+      const first = dayLabels(keys[0], locale);
+      const last = dayLabels(keys[keys.length - 1], locale);
+      return { key: keys[0], axisLabel: first.short, label: translate(locale, 'chart.weekRange', { from: first.long, to: last.long }) };
     });
   } else {
-    bucketName = 'día';
+    bucketName = translate(locale, 'chart.day');
     buckets = dayKeys.map((key, i) => {
       indexByDay.set(key, i);
-      const l = dayLabels(key);
+      const l = dayLabels(key, locale);
       return { key, axisLabel: l.short, label: l.long };
     });
   }

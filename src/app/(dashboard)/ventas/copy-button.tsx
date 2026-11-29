@@ -3,7 +3,10 @@
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
+
 export function CopyButton({ value }: { value: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -17,7 +20,7 @@ export function CopyButton({ value }: { value: string }) {
           // portapapeles no disponible
         }
       }}
-      aria-label="Copiar hash"
+      aria-label={t('sales.copyHash')}
       className="rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
     >
       {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}

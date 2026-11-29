@@ -2,14 +2,13 @@
 
 import { useMemo } from 'react';
 
+import { useLocale, useT } from '@/lib/i18n/client';
+
 import { StackedColumnChart, type StackSeries } from './stacked-column-chart';
 import { buildTimeBuckets, makePartsGetter, useTimeZone } from './time-buckets';
 
-// Paleta categórica validada (slots 1 y 2): azul y naranja, en claro y oscuro.
-const SERIES: StackSeries[] = [
-  { key: 'returning', label: 'Recurrentes', colorClass: 'bg-[#257de0] dark:bg-[#338ced]' },
-  { key: 'new', label: 'Nuevos', colorClass: 'bg-[#f47230] dark:bg-[#e76624]' },
-];
+// Paleta categórica validada (slots 1 y 2): azul y naranja.
+const SERIES_COLORS = { returning: 'bg-[#257de0] dark:bg-[#338ced]', new: 'bg-[#f47230] dark:bg-[#e76624]' };
 
 /** Ventas de clientes nuevos vs. recurrentes por día (o semana), en la zona horaria del navegador. */
 export function CustomerChart({
@@ -22,10 +21,16 @@ export function CustomerChart({
   until: string;
 }) {
   const timeZone = useTimeZone();
+  const t = useT();
+  const locale = useLocale();
+  const series: StackSeries[] = [
+    { key: 'returning', label: t('chart.returning'), colorClass: SERIES_COLORS.returning },
+    { key: 'new', label: t('chart.new'), colorClass: SERIES_COLORS.new },
+  ];
 
   const { data, bucketName } = useMemo(() => {
     const getParts = makePartsGetter(timeZone);
-    const { bucketName, buckets, bucketOf } = buildTimeBuckets(days, until, getParts);
+    const { bucketName, buckets, bucketOf } = buildTimeBuckets(days, until, getParts, locale);
     const counts = buckets.map(() => ({ returning: 0, new: 0 }));
     for (const o of orders) {
       const b = bucketOf(getParts(new Date(o.paidAt)).dayKey);
@@ -35,14 +40,14 @@ export function CustomerChart({
       bucketName,
       data: buckets.map((bucket, i) => ({ ...bucket, values: [counts[i].returning, counts[i].new] })),
     };
-  }, [orders, days, until, timeZone]);
+  }, [orders, days, until, timeZone, locale]);
 
   return (
     <StackedColumnChart
-      title={`Ventas por ${bucketName}: clientes nuevos y recurrentes`}
-      series={SERIES}
+      title={t('chart.customersBy', { bucket: bucketName })}
+      series={series}
       data={data}
-      unit={(n) => `${n} ${n === 1 ? 'venta' : 'ventas'}`}
+      unit={(n) => t(n === 1 ? 'chart.sales.one' : 'chart.sales.other', { count: n })}
     />
   );
 }

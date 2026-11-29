@@ -2,6 +2,8 @@
 
 import { useId, useState } from 'react';
 
+import { T } from '@/lib/i18n/client';
+
 /**
  * Gráfico de columnas de una sola serie (sin librerías).
  * Especificación: columnas <= 24px con borde superior redondeado de 4px y base
@@ -150,13 +152,13 @@ export function ColumnChart({
 
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300" aria-controls={tableId}>
-          Ver como tabla
+          <T k="chart.asTable" />
         </summary>
         <div className="mt-2 max-h-64 overflow-y-auto">
           <table id={tableId} className="w-full text-left">
             <thead className="text-xs text-zinc-500">
               <tr>
-                <th className="py-1 font-medium">Período</th>
+                <th className="py-1 font-medium"><T k="chart.period" /></th>
                 <th className="py-1 text-right font-medium">{valueHeader}</th>
               </tr>
             </thead>
