@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createClient } from '@supabase/supabase-js';
 
+import { sanitizeCatalogText } from '@/lib/ai-privacy';
 import { fromMicroUnits, toMicroUnits } from '@/lib/solana';
 import type { Database } from '@/types/database';
 
@@ -84,12 +85,12 @@ async function queryProducts(words: string[], filters: ProductFilters, limit: nu
   if (error) throw error;
 
   return data.map((p) => ({
-    name: p.name,
-    description: p.description ? p.description.slice(0, 200) : null,
+    name: sanitizeCatalogText(p.name),
+    description: p.description ? sanitizeCatalogText(p.description.slice(0, 200)) : null,
     priceUsdc: fromMicroUnits(toMicroUnits(p.price_usdc)),
     inStock: p.stock > 0,
     stock: p.stock,
-    storeName: p.stores.name,
+    storeName: sanitizeCatalogText(p.stores.name),
     storeUrl: storeUrl(p.stores.slug),
     storeAcceptsPayments: Boolean(p.stores.wallet_address),
   }));
@@ -139,7 +140,7 @@ export async function searchPublicStores(query?: string): Promise<{ stores: Publ
 
   return {
     stores: data.map((s) => ({
-      name: s.name,
+      name: sanitizeCatalogText(s.name),
       url: storeUrl(s.slug),
       productCount: s.products[0]?.count ?? 0,
       acceptsPayments: Boolean(s.wallet_address),
@@ -168,10 +169,10 @@ export async function getPublicStoreCatalog(slug: string) {
 
   return {
     found: true as const,
-    store: { name: store.name, url: storeUrl(store.slug), acceptsPayments: Boolean(store.wallet_address) },
+    store: { name: sanitizeCatalogText(store.name), url: storeUrl(store.slug), acceptsPayments: Boolean(store.wallet_address) },
     products: products.map((p) => ({
-      name: p.name,
-      description: p.description ? p.description.slice(0, 200) : null,
+      name: sanitizeCatalogText(p.name),
+      description: p.description ? sanitizeCatalogText(p.description.slice(0, 200)) : null,
       priceUsdc: fromMicroUnits(toMicroUnits(p.price_usdc)),
       inStock: p.stock > 0,
       stock: p.stock,
@@ -184,5 +185,5 @@ export async function getPublicStoreName(slug: string): Promise<string | null> {
   if (!isValidSlug(slug)) return null;
   const { data, error } = await publicClient().from('stores').select('name').eq('slug', slug).maybeSingle();
   if (error) throw error;
-  return data?.name ?? null;
+  return data?.name ? sanitizeCatalogText(data.name) : null;
 }

@@ -89,7 +89,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
   return (
     <section
       aria-label="Nex, asistente de compras"
-      className="fixed inset-x-2 bottom-2 z-[25] flex h-[min(560px,calc(100vh-1rem))] flex-col rounded-2xl border border-zinc-200 bg-white shadow-2xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96 dark:border-zinc-800 dark:bg-zinc-900"
+      className="fixed inset-x-2 bottom-2 z-[25] flex h-[min(560px,calc(100vh-1rem))] flex-col rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
     >
       <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <div className="flex items-center gap-2">
@@ -98,14 +98,14 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
           </span>
           <div>
             <p className="font-semibold leading-tight">Nex</p>
-            <p className="text-xs text-zinc-500">Te ayudo a encontrar productos</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-300">Te ayudo a encontrar productos</p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Cerrar Nex"
-          className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
           <X className="size-5" />
         </button>
@@ -114,15 +114,15 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-            <Search className="size-8 text-violet-600" aria-hidden />
-            <p className="text-sm text-zinc-500">Hola, soy Nex. ¿Qué estás buscando?</p>
+            <Search className="size-8 text-violet-600 dark:text-violet-300" aria-hidden />
+            <p className="text-sm text-zinc-600 dark:text-zinc-200">Hola, soy Nex. ¿Qué estás buscando?</p>
             <div className="flex flex-wrap justify-center gap-2">
               {suggestions.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => send(s)}
-                  className="rounded-full border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  className="rounded-full border border-zinc-300 px-3 py-1 text-xs text-zinc-800 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-100 dark:hover:bg-zinc-800"
                 >
                   {s}
                 </button>
@@ -137,7 +137,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
             <div key={message.id} className={`flex gap-2 ${isUser ? 'flex-row-reverse' : ''}`}>
               <div
                 className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
-                  isUser ? 'bg-zinc-200 dark:bg-zinc-700' : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                  isUser ? 'bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-100' : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
                 }`}
               >
                 {isUser ? <User className="size-3.5" aria-hidden /> : <Bot className="size-3.5" aria-hidden />}
@@ -150,7 +150,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
                       <div
                         key={key}
                         className={`rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap ${
-                          isUser ? 'bg-violet-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'
+                          isUser ? 'bg-violet-600 text-white dark:bg-violet-500' : 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
                         }`}
                       >
                         {isUser ? part.text : linkify(part.text)}
@@ -160,7 +160,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
                   if (part.type in TOOL_LABELS && 'state' in part) {
                     const done = part.state === 'output-available' || part.state === 'output-error';
                     return (
-                      <div key={key} className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                      <div key={key} className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-300">
                         {done ? <Search className="size-3" aria-hidden /> : <LoaderCircle className="size-3 animate-spin" aria-hidden />}
                         {TOOL_LABELS[part.type]}
                         {done ? ' ✓' : '…'}
@@ -175,7 +175,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
         })}
 
         {status === 'submitted' && (
-          <div className="flex items-center gap-2 text-xs text-zinc-500">
+          <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-300">
             <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> Nex está buscando…
           </div>
         )}
@@ -205,7 +205,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
           placeholder="¿Qué estás buscando?"
           autoComplete="off"
           maxLength={500}
-          className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+          className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-400"
         />
         {busy ? (
           <button type="button" onClick={() => stop()} aria-label="Detener" className="rounded-lg bg-zinc-200 px-3 dark:bg-zinc-700">
@@ -216,7 +216,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
             type="submit"
             disabled={!input.trim()}
             aria-label="Enviar"
-            className="rounded-lg bg-violet-600 px-3 text-white hover:bg-violet-700 disabled:opacity-40"
+            className="rounded-lg bg-violet-600 px-3 text-white hover:bg-violet-700 disabled:opacity-40 dark:bg-violet-500 dark:hover:bg-violet-400"
           >
             <SendHorizontal className="size-4" />
           </button>

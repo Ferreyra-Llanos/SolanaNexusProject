@@ -19,6 +19,7 @@
     "@ai-sdk/groq": "^4.0.88",
     "@ai-sdk/openai": "^4.0.125",
     "@ai-sdk/react": "^4.0.189",
+    "@scure/bip39": "^2.4.0",
     "@solana-program/memo": "^0.11.2",
     "@solana-program/system": "^0.12.2",
     "@solana-program/token": "^0.12.0",
