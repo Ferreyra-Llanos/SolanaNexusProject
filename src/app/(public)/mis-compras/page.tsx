@@ -3,6 +3,8 @@ import Link from 'next/link';
 
 import { getPaymentCurrency } from '@/lib/solana';
 
+import { T } from '@/lib/i18n/client';
+
 import { PurchasesView } from './purchases-view';
 import { BrandHeader } from '../brand-header';
 
@@ -16,12 +18,11 @@ export default function MisComprasPage() {
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <BrandHeader />
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <h1 className="text-2xl font-semibold">Mis compras</h1>
+        <h1 className="text-2xl font-semibold"><T k="nav.myPurchases" /></h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Todas tus compras pagadas, desde cualquier dispositivo, con la wallet con la que pagaste. No guardamos tu
-          wallet: solo la usamos para buscar tus pedidos.{' '}
+          <T k="purchases.lead" />{' '}
           <Link href="/mis-pedidos" className="text-violet-600 hover:underline">
-            Ver los pedidos de este dispositivo
+            <T k="purchases.deviceLink" />
           </Link>
         </p>
         <PurchasesView currency={getPaymentCurrency()} />

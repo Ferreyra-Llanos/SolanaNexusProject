@@ -7,11 +7,13 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { PublicNexUIMessage } from '@/app/api/nex/route';
+import { useLocale, useT, type Translate } from '@/lib/i18n/client';
+import { localizeApiError, type Locale, type MessageKey } from '@/lib/i18n/messages';
 
-const TOOL_LABELS: Record<string, string> = {
-  'tool-searchProducts': 'Buscando productos',
-  'tool-searchStores': 'Buscando tiendas',
-  'tool-getStoreCatalog': 'Revisando el catálogo',
+const TOOL_LABELS: Record<string, MessageKey> = {
+  'tool-searchProducts': 'nex.tool.products',
+  'tool-searchStores': 'nex.tool.stores',
+  'tool-getStoreCatalog': 'nex.tool.catalog',
 };
 
 /** Quita restos de Markdown y convierte las rutas /tienda/<slug> en enlaces. */
@@ -28,14 +30,14 @@ function linkify(text: string): ReactNode[] {
   );
 }
 
-function errorMessage(error: Error): string {
+function errorMessage(error: Error, t: Translate, locale: Locale): string {
   try {
-    const body = JSON.parse(error.message) as { error?: { message?: string } };
-    if (body.error?.message) return body.error.message;
+    const body = JSON.parse(error.message) as { error?: { code?: string; message?: string } };
+    if (body.error?.message) return localizeApiError(locale, { code: body.error.code ?? '', message: body.error.message });
   } catch {
     // no es JSON
   }
-  return 'Nex no pudo responder. Intenta de nuevo en un momento.';
+  return t('nex.error');
 }
 
 /**
@@ -45,9 +47,11 @@ function errorMessage(error: Error): string {
 export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeName?: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const t = useT();
+  const locale = useLocale();
   const transport = useMemo(
-    () => new DefaultChatTransport<PublicNexUIMessage>({ api: '/api/nex', body: { storeSlug } }),
-    [storeSlug],
+    () => new DefaultChatTransport<PublicNexUIMessage>({ api: '/api/nex', body: { storeSlug, locale } }),
+    [storeSlug, locale],
   );
   const { messages, sendMessage, status, stop, error } = useChat<PublicNexUIMessage>({ transport });
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -55,8 +59,8 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
   const busy = status === 'submitted' || status === 'streaming';
 
   const suggestions = storeName
-    ? [`¿Qué vende ${storeName}?`, '¿Qué es lo más barato acá?', '¿Hay algo para regalar?']
-    : ['Busco algo dulce', '¿Qué hay por menos de 5 USDC?', '¿Qué tiendas hay?'];
+    ? [t('nex.s.store1', { name: storeName }), t('nex.s.store2'), t('nex.s.store3')]
+    : [t('nex.s.dir1'), t('nex.s.dir2'), t('nex.s.dir3')];
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -81,14 +85,14 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
         className="fixed right-4 bottom-4 z-[25] inline-flex items-center gap-2 rounded-full bg-violet-600 px-4 py-3 font-medium text-white shadow-lg hover:bg-violet-700"
       >
         <Sparkles className="size-5" aria-hidden />
-        Pregúntale a Nex
+        {t('nex.open')}
       </button>
     );
   }
 
   return (
     <section
-      aria-label="Nex, asistente de compras"
+      aria-label={t('nex.ariaLabel')}
       className="fixed inset-x-2 bottom-2 z-[25] flex h-[min(560px,calc(100vh-1rem))] flex-col rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
     >
       <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
@@ -98,13 +102,13 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
           </span>
           <div>
             <p className="font-semibold leading-tight">Nex</p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-300">Te ayudo a encontrar productos</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-300">{t('nex.subtitle')}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="Cerrar Nex"
+          aria-label={t('nex.close')}
           className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
           <X className="size-5" />
@@ -115,7 +119,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <Search className="size-8 text-violet-600 dark:text-violet-300" aria-hidden />
-            <p className="text-sm text-zinc-600 dark:text-zinc-200">Hola, soy Nex. ¿Qué estás buscando?</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-200">{t('nex.greeting')}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {suggestions.map((s) => (
                 <button
@@ -162,7 +166,7 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
                     return (
                       <div key={key} className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-300">
                         {done ? <Search className="size-3" aria-hidden /> : <LoaderCircle className="size-3 animate-spin" aria-hidden />}
-                        {TOOL_LABELS[part.type]}
+                        {t(TOOL_LABELS[part.type])}
                         {done ? ' ✓' : '…'}
                       </div>
                     );
@@ -176,12 +180,12 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
 
         {status === 'submitted' && (
           <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-300">
-            <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> Nex está buscando…
+            <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> {t('nex.searching')}
           </div>
         )}
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
-            {errorMessage(error)}
+            {errorMessage(error, t, locale)}
           </p>
         )}
         <div ref={bottomRef} />
@@ -195,27 +199,27 @@ export function NexWidget({ storeSlug, storeName }: { storeSlug?: string; storeN
         className="flex gap-2 border-t border-zinc-200 p-2.5 dark:border-zinc-800"
       >
         <label htmlFor="nex-input" className="sr-only">
-          Mensaje para Nex
+          {t('nex.inputLabel')}
         </label>
         <input
           id="nex-input"
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="¿Qué estás buscando?"
+          placeholder={t('nex.placeholder')}
           autoComplete="off"
           maxLength={500}
           className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-400"
         />
         {busy ? (
-          <button type="button" onClick={() => stop()} aria-label="Detener" className="rounded-lg bg-zinc-200 px-3 dark:bg-zinc-700">
+          <button type="button" onClick={() => stop()} aria-label={t('nex.stop')} className="rounded-lg bg-zinc-200 px-3 dark:bg-zinc-700">
             <Square className="size-4" />
           </button>
         ) : (
           <button
             type="submit"
             disabled={!input.trim()}
-            aria-label="Enviar"
+            aria-label={t('nex.send')}
             className="rounded-lg bg-violet-600 px-3 text-white hover:bg-violet-700 disabled:opacity-40 dark:bg-violet-500 dark:hover:bg-violet-400"
           >
             <SendHorizontal className="size-4" />

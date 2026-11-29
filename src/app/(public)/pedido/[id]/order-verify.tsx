@@ -3,6 +3,8 @@
 import { BadgeCheck, CircleX, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/messages';
 import { generateOrderHash, getRpc, verifySolanaTransaction } from '@/lib/solana';
 import type { OrderItem } from '@/types/database';
 
@@ -23,9 +25,10 @@ export interface VerifiableOrder {
   txSignature: string;
 }
 
-type Check = { ok: boolean; label: string; detail?: string };
+type Check = { ok: boolean; label: MessageKey; detail?: string };
 
 export function OrderVerify({ order }: { order: VerifiableOrder }) {
+  const t = useT();
   const [running, setRunning] = useState(false);
   const [checks, setChecks] = useState<Check[] | null>(null);
 
@@ -43,9 +46,7 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
       const hashOk = recomputed === order.orderHash;
       results.push({
         ok: hashOk,
-        label: hashOk
-          ? 'El hash coincide con el detalle del pedido'
-          : 'El hash NO coincide con el detalle del pedido (el detalle fue alterado)',
+        label: hashOk ? 'verify.hashOk' : 'verify.hashBad',
       });
 
       const result = await verifySolanaTransaction(
@@ -58,15 +59,13 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
       const chainOk = result.status === 'CONFIRMED' && result.signature === order.txSignature;
       results.push({
         ok: chainOk,
-        label: chainOk
-          ? 'La transacción existe en Solana: pagó el monto a la billetera de la tienda y su Memo es este hash'
-          : 'No se encontró en Solana un pago válido para este pedido',
+        label: chainOk ? 'verify.chainOk' : 'verify.chainBad',
         detail: !chainOk && result.status === 'INVALID' ? result.reason : undefined,
       });
     } catch (error) {
       results.push({
         ok: false,
-        label: 'No se pudo consultar Solana. Intenta de nuevo en unos segundos.',
+        label: 'verify.rpcError',
         detail: error instanceof Error ? error.message : undefined,
       });
     }
@@ -79,11 +78,10 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-5 print:border-0 dark:border-zinc-800 dark:bg-zinc-900">
       <h2 className="flex items-center gap-2 font-semibold">
-        <ShieldCheck className="size-5 text-emerald-600" aria-hidden /> Verificar este comprobante
+        <ShieldCheck className="size-5 text-emerald-600" aria-hidden /> {t('verify.title')}
       </h2>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Tu navegador recalcula el hash del pedido y lo comprueba directamente en la blockchain de Solana, sin depender
-        de la tienda ni de VERTICE.
+        {t('verify.text')}
       </p>
 
       {checks && (
@@ -96,8 +94,8 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
                 <CircleX className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
               )}
               <span>
-                <span className="sr-only">{c.ok ? 'Correcto: ' : 'Error: '}</span>
-                {c.label}
+                <span className="sr-only">{c.ok ? t('verify.srOk') : t('verify.srError')}</span>
+                {t(c.label)}
                 {c.detail && <span className="block text-xs text-zinc-500">{c.detail}</span>}
               </span>
             </li>
@@ -106,7 +104,7 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
       )}
       {allOk && (
         <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-          Comprobante auténtico.
+          {t('verify.authentic')}
         </p>
       )}
 
@@ -117,7 +115,7 @@ export function OrderVerify({ order }: { order: VerifiableOrder }) {
         className="mt-4 inline-flex items-center gap-2 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 print:hidden dark:border-zinc-700 dark:hover:bg-zinc-800"
       >
         {running && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-        {checks ? 'Verificar de nuevo' : 'Verificar en Solana'}
+        {checks ? t('verify.again') : t('verify.run')}
       </button>
     </section>
   );

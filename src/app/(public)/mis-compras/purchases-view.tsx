@@ -8,6 +8,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import type { PurchasesResponse } from '@/app/api/mis-compras/route';
+import { formatBusinessDateTime } from '@/lib/business-time';
+import { useLocale, useT } from '@/lib/i18n/client';
+import { localizeApiError } from '@/lib/i18n/messages';
 import { buildPurchasesMessage } from '@/lib/purchases-message';
 import { formatUsdc } from '@/lib/solana';
 import type { ApiErrorBody } from '@/types/api';
@@ -16,14 +19,15 @@ import { WalletPicker } from '../wallet-picker';
 
 export function PurchasesView({ currency }: { currency: string }) {
   const [account, setAccount] = useState<UiWalletAccount | null>(null);
+  const t = useT();
 
   if (!account) {
     return (
       <div className="mt-6 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
         <WalletPicker
           feature="solana:signMessage"
-          prompt="Conecta la wallet con la que pagaste:"
-          mobileHint={'Se abre dentro de la app de Phantom. Ahí toca "Phantom" y firma el mensaje para ver tus compras.'}
+          prompt={t('purchases.prompt')}
+          mobileHint={t('purchases.mobileHint')}
           onConnected={setAccount}
         />
       </div>
@@ -42,6 +46,8 @@ function SignedPurchases({
   onReset: () => void;
 }) {
   const signMessage = useSignMessage(account);
+  const t = useT();
+  const locale = useLocale();
   const [state, setState] = useState<'idle' | 'signing' | 'loading'>('idle');
   const [purchases, setPurchases] = useState<PurchasesResponse['purchases'] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,13 +71,13 @@ function SignedPurchases({
       });
       const data = (await res.json()) as PurchasesResponse | ApiErrorBody;
       if (!res.ok || 'error' in data) {
-        setError('error' in data ? data.error.message : 'No se pudieron cargar tus compras.');
+        setError('error' in data ? localizeApiError(locale, data.error) : t('purchases.loadFailed'));
       } else {
         setPurchases(data.purchases);
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      setError(/reject|denied|cancel/i.test(message) ? 'Cancelaste la firma.' : 'No se pudo firmar el mensaje con tu wallet.');
+      setError(/reject|denied|cancel/i.test(message) ? t('purchases.signCancelled') : t('purchases.signFailed'));
     } finally {
       setState('idle');
     }
@@ -81,18 +87,17 @@ function SignedPurchases({
     <div className="mt-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
         <span>
-          Wallet conectada: <span className="font-mono">{short}</span>
+          {t('purchases.connected')} <span className="font-mono">{short}</span>
         </span>
         <button type="button" onClick={onReset} className="text-zinc-500 underline hover:text-zinc-700 dark:hover:text-zinc-300">
-          usar otra wallet
+          {t('wallet.useAnother')}
         </button>
       </div>
 
       {purchases === null && (
         <div className="rounded-xl border border-zinc-200 bg-white p-6 text-center dark:border-zinc-800 dark:bg-zinc-900">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Para mostrarte tus compras, firma un mensaje que confirma que la wallet es tuya. Firmar no mueve dinero ni
-            autoriza ningún pago.
+            {t('purchases.signExplain')}
           </p>
           <button
             type="button"
@@ -101,7 +106,7 @@ function SignedPurchases({
             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
           >
             {state === 'idle' ? <PenLine className="size-4" aria-hidden /> : <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-            {state === 'signing' ? 'Firma el mensaje en tu wallet…' : state === 'loading' ? 'Buscando tus compras…' : 'Firmar y ver mis compras'}
+            {state === 'signing' ? t('purchases.signing') : state === 'loading' ? t('purchases.loading') : t('purchases.signCta')}
           </button>
         </div>
       )}
@@ -116,9 +121,9 @@ function SignedPurchases({
         (purchases.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
             <ReceiptText className="mx-auto size-8 text-zinc-400" aria-hidden />
-            <p className="mt-2 text-zinc-500">No encontramos compras pagadas con esta wallet.</p>
+            <p className="mt-2 text-zinc-500">{t('purchases.empty')}</p>
             <p className="mt-1 text-xs text-zinc-500">
-              Los pagos hechos con &quot;Enviar&quot; de la wallet (sin los datos del pedido) no aparecen aquí.
+              {t('purchases.emptyHint')}
             </p>
           </div>
         ) : (
@@ -133,7 +138,7 @@ function SignedPurchases({
                     <p className="truncate font-medium">{p.storeName}</p>
                     <p className="truncate text-sm text-zinc-500">{p.summary}</p>
                     <p className="text-xs text-zinc-500">
-                      {new Date(p.paidAt).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}
+                      {formatBusinessDateTime(p.paidAt, 'medium', locale)}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-semibold tabular-nums">

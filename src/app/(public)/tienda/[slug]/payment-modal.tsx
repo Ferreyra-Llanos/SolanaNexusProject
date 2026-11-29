@@ -17,16 +17,14 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 
+import { formatBusinessDateTime } from '@/lib/business-time';
+import { useLocale, useT } from '@/lib/i18n/client';
 import { formatUsdc } from '@/lib/solana';
 import type { CheckoutResponse, VerifyResponse } from '@/types/api';
 
 import { WalletPay } from './wallet-pay';
 
 const POLL_INTERVAL_MS = 3000;
-
-/** Transparencia con el comprador sobre las estadísticas de clientes (Nivel 2). */
-const PRIVACY_NOTICE =
-  'Privacidad: la tienda registra un código anónimo de tu billetera (no su dirección) para saber si vuelves a comprar.';
 
 interface PaymentModalProps {
   checkout: CheckoutResponse;
@@ -37,6 +35,7 @@ interface PaymentModalProps {
 type PaidResult = Extract<VerifyResponse, { status: 'PAID' }>;
 
 export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
+  const t = useT();
   const [paid, setPaid] = useState<PaidResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [networkIssue, setNetworkIssue] = useState(false);
@@ -112,7 +111,7 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t('common.close')}
           className="absolute top-4 right-4 rounded-full p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           <X className="size-5" />
@@ -124,17 +123,17 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
           <div className="py-6 text-center">
             <CircleX className="mx-auto size-12 text-red-600" aria-hidden />
             <h2 id="payment-title" className="mt-3 text-xl font-semibold">
-              La orden no pudo completarse
+              {t('pay.failedTitle')}
             </h2>
-            <p className="mt-2 text-sm text-zinc-500">Vuelve al carrito e inicia un nuevo pago.</p>
+            <p className="mt-2 text-sm text-zinc-500">{t('pay.failedText')}</p>
           </div>
         ) : (
           <>
             <h2 id="payment-title" className="text-xl font-semibold">
-              Paga tu pedido
+              {t('pay.title')}
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Paga desde este navegador con una wallet (Phantom, Solflare) configurada en <strong>Devnet</strong>.
+              {t('pay.subtitle')} <strong>Devnet</strong>.
             </p>
 
             <p className="mt-5 text-center text-3xl font-bold tabular-nums">
@@ -154,7 +153,7 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60 [&::-webkit-details-marker]:hidden">
                 <span className="flex items-center gap-2">
                   <QrCode className="size-4" aria-hidden />
-                  ¿Pagas desde otro dispositivo? Mostrar QR
+                  {t('pay.showQr')}
                 </span>
                 <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
               </summary>
@@ -162,8 +161,7 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
                 <p className="mt-1 flex items-start gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                   <TriangleExclamationPoint className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                   <span>
-                    Experimental: algunas wallets envían el pago sin los datos del pedido y no se confirma solo.
-                    Si puedes, usa &quot;Pagar con mi wallet&quot;.
+                    {t('pay.qrWarning')}
                   </span>
                 </p>
                 <div className="mt-3 flex justify-center">
@@ -186,23 +184,21 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
               >
                 <p className="flex items-start gap-2 font-medium">
                   <TriangleExclamationPoint className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Llegó una transferencia por este monto, pero sin los datos del pedido.
+                  {t('pay.unlinked.title')}
                 </p>
                 <p className="mt-1 text-xs">
-                  La wallet la envió como una transferencia común, sin el código del pedido, así que no podemos
-                  confirmarla automáticamente. Si fuiste tú, contacta a la tienda y comparte este enlace:{' '}
+                  {t('pay.unlinked.text')}{' '}
                   <a href={unlinkedUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline">
-                    ver la transferencia
+                    {t('pay.unlinked.link')}
                   </a>
-                  . Para que se confirme solo, usa el botón &quot;Pagar con mi wallet&quot;.
+                  . {t('pay.unlinked.hint')}
                 </p>
               </div>
             ) : (
               <p className="mt-4 flex items-start gap-2 rounded-lg bg-zinc-100 p-3 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 <span>
-                  Paga con el botón &quot;Pagar con mi wallet&quot;. No uses &quot;Enviar&quot; de tu wallet ni copies la
-                  dirección: el pago llegaría sin los datos del pedido y no se confirmaría solo.
+                  {t('pay.hint')}
                 </span>
               </p>
             )}
@@ -212,12 +208,12 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
               aria-live="polite"
             >
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
-              {networkIssue ? 'Problemas de conexión con Solana, reintentando…' : 'Esperando confirmación del pago…'}
+              {networkIssue ? t('pay.networkIssue') : t('pay.waiting')}
             </div>
 
             <HashBox hash={checkout.orderHash} />
 
-            <p className="mt-3 text-xs text-zinc-500">{PRIVACY_NOTICE}</p>
+            <p className="mt-3 text-xs text-zinc-500">{t('pay.privacy')}</p>
           </>
         )}
       </div>
@@ -226,28 +222,30 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
 }
 
 function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid: PaidResult; onClose: () => void }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <div>
       <div className="text-center">
         <CircleCheck className="mx-auto size-14 text-emerald-600" aria-hidden />
         <h2 id="payment-title" className="mt-3 text-xl font-semibold">
-          ¡Pago confirmado!
+          {t('pay.confirmed')}
         </h2>
         <p className="mt-1 text-2xl font-bold tabular-nums">
           {formatUsdc(checkout.totalUsdc)} {checkout.currency}
         </p>
         {paid.paidAt && (
-          <p className="mt-1 text-sm text-zinc-500">{new Date(paid.paidAt).toLocaleString('es')}</p>
+          <p className="mt-1 text-sm text-zinc-500">{formatBusinessDateTime(paid.paidAt, 'medium', locale)}</p>
         )}
       </div>
 
       <dl className="mt-6 space-y-3 text-sm">
         <div>
-          <dt className="text-zinc-500">Orden</dt>
+          <dt className="text-zinc-500">{t('pay.order')}</dt>
           <dd className="font-mono break-all">{checkout.orderId}</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Firma de la transacción</dt>
+          <dt className="text-zinc-500">{t('pay.signature')}</dt>
           <dd className="font-mono break-all">{paid.signature}</dd>
         </div>
       </dl>
@@ -255,9 +253,9 @@ function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid
       <HashBox hash={paid.orderHash} />
 
       <p className="mt-3 text-xs text-zinc-500">
-        En el explorador, el Memo de la transacción debe coincidir exactamente con este hash de integridad.
+        {t('pay.memoHint')}
       </p>
-      <p className="mt-2 text-xs text-zinc-500">{PRIVACY_NOTICE}</p>
+      <p className="mt-2 text-xs text-zinc-500">{t('pay.privacy')}</p>
 
       <a
         href={`/pedido/${checkout.orderId}`}
@@ -265,11 +263,10 @@ function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid
         rel="noopener"
         className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-3 font-medium text-white hover:bg-violet-700"
       >
-        <ReceiptText className="size-4" aria-hidden /> Ver mi comprobante
+        <ReceiptText className="size-4" aria-hidden /> {t('pay.viewReceipt')}
       </a>
       <p className="mt-2 text-center text-xs text-zinc-500">
-        Quedó guardado en <span className="font-medium">Mis pedidos</span> en este dispositivo. Guarda el enlace del
-        comprobante para verlo desde cualquier lugar.
+        {t('pay.savedHint')}
       </p>
       <a
         href={paid.explorerUrl}
@@ -277,20 +274,21 @@ function Receipt({ checkout, paid, onClose }: { checkout: CheckoutResponse; paid
         rel="noopener noreferrer"
         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
       >
-        Ver en Solana Explorer <ExternalLink className="size-4" aria-hidden />
+        {t('common.viewOnExplorer')} <ExternalLink className="size-4" aria-hidden />
       </a>
       <button
         type="button"
         onClick={onClose}
         className="mt-2 w-full rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
       >
-        Volver a la tienda
+        {t('pay.backToStore')}
       </button>
     </div>
   );
 }
 
 function HashBox({ hash }: { hash: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -306,14 +304,14 @@ function HashBox({ hash }: { hash: string }) {
   return (
     <div className="mt-5 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-zinc-500">Hash de integridad (SHA-256)</span>
+        <span className="text-xs font-medium text-zinc-500">{t('common.integrityHash')}</span>
         <button
           type="button"
           onClick={copy}
           className="inline-flex items-center gap-1 text-xs text-violet-600 hover:underline"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? 'Copiado' : 'Copiar'}
+          {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
       <p className="mt-1 font-mono text-xs break-all">{hash}</p>

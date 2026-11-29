@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { PaymentModal } from '../../tienda/[slug]/payment-modal';
 import { formatBusinessDateTime } from '@/lib/business-time';
+import { useLocale, useT } from '@/lib/i18n/client';
 import type { CheckoutResponse } from '@/types/api';
 
 export function PendingOrderPayment({
@@ -17,6 +18,8 @@ export function PendingOrderPayment({
   storeName: string;
 }) {
   const router = useRouter();
+  const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [expired, setExpired] = useState(false);
 
@@ -39,20 +42,20 @@ export function PendingOrderPayment({
     <div className="mt-6 flex flex-wrap items-center gap-3 print:hidden">
       {expired ? (
         <button type="button" onClick={verifyLatePayment} className="rounded-full bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">
-          Comprobar si llegó el pago
+          {t('pending.check')}
         </button>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className="rounded-full bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">
-          Retomar el pago
+          {t('pending.resume')}
         </button>
       )}
       <span className="text-sm text-zinc-600 dark:text-zinc-400">
-        {expired ? 'La reserva venció; solo se comprobarán pagos ya enviados.' : `Puedes pagar hasta ${formatBusinessDateTime(expiresAt)}.`}
+        {expired ? t('pending.expired') : t('pending.until', { date: formatBusinessDateTime(expiresAt, 'medium', locale) })}
       </span>
       {open && (
         <PaymentModal checkout={checkout} onPaid={() => router.refresh()} onClose={() => setOpen(false)} />
       )}
-      <span className="sr-only">Pago de {storeName}</span>
+      <span className="sr-only">{t('pending.srStore', { name: storeName })}</span>
     </div>
   );
 }

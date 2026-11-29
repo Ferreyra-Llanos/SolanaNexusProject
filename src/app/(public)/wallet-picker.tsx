@@ -11,6 +11,8 @@ import { useConnect, useWallets, type UiWallet, type UiWalletAccount } from '@wa
 import { LoaderCircle, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
+
 export const DEVNET_CHAIN = 'solana:devnet' as const;
 
 export type WalletFeature = 'solana:signTransaction' | 'solana:signMessage';
@@ -32,6 +34,7 @@ export function WalletPicker({
   onConnected: (account: UiWalletAccount) => void;
 }) {
   const wallets = useWalletsWith(feature);
+  const t = useT();
 
   if (wallets.length === 0) {
     const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -43,7 +46,7 @@ export function WalletPicker({
             href={phantomBrowse}
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
           >
-            <Wallet className="size-4" aria-hidden /> Abrir en Phantom
+            <Wallet className="size-4" aria-hidden /> {t('wallet.openInPhantom')}
           </a>
           <p className="text-xs text-zinc-500">{mobileHint}</p>
         </div>
@@ -51,7 +54,7 @@ export function WalletPicker({
     }
     return (
       <p className="text-center text-xs text-zinc-500">
-        Para continuar desde este navegador, instala la extensión de una wallet como Phantom o Solflare.
+        {t('wallet.install')}
       </p>
     );
   }
@@ -71,6 +74,7 @@ export function WalletPicker({
 function ConnectButton({ wallet, onConnected }: { wallet: UiWallet; onConnected: (a: UiWalletAccount) => void }) {
   const [isConnecting, connect] = useConnect(wallet);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   async function handleClick() {
     setError(null);
@@ -79,10 +83,10 @@ function ConnectButton({ wallet, onConnected }: { wallet: UiWallet; onConnected:
       const accounts = existing ? [existing] : await connect();
       const account = accounts.find((a) => a.chains.includes(DEVNET_CHAIN)) ?? accounts[0];
       if (account) onConnected(account);
-      else setError('La wallet no compartió ninguna cuenta.');
+      else setError(t('wallet.noAccount'));
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      setError(/reject|denied|cancel/i.test(message) ? 'Cancelaste la conexión.' : 'No se pudo conectar la wallet.');
+      setError(/reject|denied|cancel/i.test(message) ? t('wallet.connectCancelled') : t('wallet.connectFailed'));
     }
   }
 

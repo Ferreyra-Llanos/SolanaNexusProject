@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { z } from 'zod';
 
-import { formatBusinessDateTime } from '@/lib/business-time';
+import { LocalDateTime, T } from '@/lib/i18n/client';
 import { createSolanaPayUrl, explorerTxUrl, formatUsdc, fromMicroUnits, getPaymentCurrency, toMicroUnits } from '@/lib/solana';
 import { expireStalePendingOrders } from '@/lib/order-expiry';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -67,22 +67,22 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
       <section className="rounded-xl border border-zinc-200 bg-white p-6 print:border-0 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-sm text-zinc-500">Comprobante de pedido</p>
+            <p className="text-sm text-zinc-500"><T k="order.receipt" /></p>
             <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">
               <Store className="size-5 text-violet-600" aria-hidden />
-              {store?.name ?? 'Tienda'}
+              {store?.name ?? <T k="order.store" />}
             </h1>
             <p className="mt-1 text-sm text-zinc-500">
-              {formatBusinessDateTime(date, 'long')}
+              <LocalDateTime value={date} dateStyle="long" />
             </p>
           </div>
           {paid ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              <CircleCheck className="size-4" aria-hidden /> Pagado
+              <CircleCheck className="size-4" aria-hidden /> <T k="order.paid" />
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              <Clock className="size-4" aria-hidden /> {order.status === 'FAILED' ? 'No completado' : 'Pago pendiente'}
+              <Clock className="size-4" aria-hidden /> <T k={order.status === 'FAILED' ? 'order.failed' : 'order.pending'} />
             </span>
           )}
         </div>
@@ -90,9 +90,9 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
         <table className="mt-6 w-full text-left text-sm">
           <thead className="text-xs text-zinc-500">
             <tr>
-              <th className="py-1.5 font-medium">Producto</th>
-              <th className="py-1.5 text-right font-medium">Cantidad</th>
-              <th className="py-1.5 text-right font-medium">Precio</th>
+              <th className="py-1.5 font-medium"><T k="order.col.product" /></th>
+              <th className="py-1.5 text-right font-medium"><T k="order.col.qty" /></th>
+              <th className="py-1.5 text-right font-medium"><T k="order.col.price" /></th>
               <th className="py-1.5 text-right font-medium">Subtotal</th>
             </tr>
           </thead>
@@ -122,16 +122,16 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
 
         <dl className="mt-6 space-y-3 text-sm">
           <div>
-            <dt className="text-zinc-500">Número de pedido</dt>
+            <dt className="text-zinc-500"><T k="order.number" /></dt>
             <dd className="font-mono break-all">{order.id}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">Hash de integridad (SHA-256)</dt>
+            <dt className="text-zinc-500"><T k="common.integrityHash" /></dt>
             <dd className="font-mono text-xs break-all">{order.order_hash}</dd>
           </div>
           {paid && (
             <div>
-              <dt className="text-zinc-500">Transacción en Solana (Devnet)</dt>
+              <dt className="text-zinc-500"><T k="order.tx" /></dt>
               <dd className="font-mono text-xs break-all">
                 {order.tx_signature}{' '}
                 <a
@@ -140,7 +140,7 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-sans text-violet-600 hover:underline print:hidden"
                 >
-                  ver en Explorer <ExternalLink className="size-3.5" aria-hidden />
+                  <T k="common.viewInExplorer" /> <ExternalLink className="size-3.5" aria-hidden />
                 </a>
               </dd>
             </div>
@@ -150,9 +150,9 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
         {!paid && store && (
           <>
             <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400 print:hidden">
-              Este pedido todavía no tiene un pago confirmado.{' '}
+              <T k="order.notPaidYet" />{' '}
               <Link href={`/tienda/${store.slug}`} className="text-violet-600 hover:underline">
-                Volver a {store.name}
+                <T k="order.backTo" vars={{ name: store.name }} />
               </Link>
             </p>
             <PendingOrderPayment
@@ -207,9 +207,7 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
       )}
 
       <p className="text-xs text-zinc-500">
-        Guarda este enlace: es tu comprobante. Cualquier persona que lo tenga puede ver este pedido, así que compártelo
-        solo con quien necesites (por ejemplo, la tienda ante un reclamo). La transacción en Solana es pública, como
-        toda transacción en la blockchain.
+        <T k="order.linkNotice" />
       </p>
     </>
   );

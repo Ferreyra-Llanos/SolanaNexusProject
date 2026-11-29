@@ -4,6 +4,8 @@ import { ChevronRight, ReceiptText, Trash } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useSyncExternalStore } from 'react';
 
+import { formatBusinessDateTime } from '@/lib/business-time';
+import { useLocale, useT } from '@/lib/i18n/client';
 import { readSavedOrders, removeSavedOrder, savedOrdersSnapshot, subscribeSavedOrders } from '@/lib/my-orders';
 import { formatUsdc } from '@/lib/solana';
 
@@ -11,6 +13,8 @@ export function SavedOrdersList() {
   // En el servidor no hay localStorage: se renderiza vacío y el navegador lo completa.
   const snapshot = useSyncExternalStore(subscribeSavedOrders, savedOrdersSnapshot, () => null);
   const orders = useMemo(() => (snapshot === null ? null : readSavedOrders()), [snapshot]);
+  const t = useT();
+  const locale = useLocale();
 
   if (orders === null) {
     return <div className="mt-6 h-40 animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" aria-busy="true" />;
@@ -20,9 +24,9 @@ export function SavedOrdersList() {
     return (
       <div className="mt-6 rounded-xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
         <ReceiptText className="mx-auto size-8 text-zinc-400" aria-hidden />
-        <p className="mt-2 text-zinc-500">Todavía no hiciste pedidos desde este dispositivo.</p>
+        <p className="mt-2 text-zinc-500">{t('saved.empty')}</p>
         <Link href="/tiendas" className="mt-3 inline-block text-sm font-medium text-violet-600 hover:underline">
-          Explorar tiendas
+          {t('nav.explore')}
         </Link>
       </div>
     );
@@ -39,8 +43,7 @@ export function SavedOrdersList() {
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{o.storeName}</p>
               <p className="text-sm text-zinc-500">
-                {new Date(o.createdAt).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })} · pedido{' '}
-                {o.orderId.slice(0, 8)}
+                {formatBusinessDateTime(o.createdAt, 'medium', locale)} · {t('saved.order')} {o.orderId.slice(0, 8)}
               </p>
             </div>
             <span className="shrink-0 text-sm font-semibold tabular-nums">
@@ -51,8 +54,8 @@ export function SavedOrdersList() {
           <button
             type="button"
             onClick={() => removeSavedOrder(o.orderId)}
-            aria-label={`Quitar el pedido ${o.orderId.slice(0, 8)} de esta lista`}
-            title="Quitar de esta lista (el pedido no se borra)"
+            aria-label={t('saved.removeAria', { id: o.orderId.slice(0, 8) })}
+            title={t('saved.removeTitle')}
             className="mr-2 rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800"
           >
             <Trash className="size-4" />

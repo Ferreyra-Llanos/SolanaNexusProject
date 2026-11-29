@@ -1,6 +1,8 @@
 import { ReceiptText, Store } from 'lucide-react';
 import Link from 'next/link';
 
+import { LanguageSwitcher, T } from '@/lib/i18n/client';
+
 export function BrandHeader() {
   return (
     <header className="bg-[#24105b] text-white">
@@ -10,11 +12,12 @@ export function BrandHeader() {
         </Link>
         <nav aria-label="Navegación principal" className="flex items-center gap-3 text-sm font-medium sm:gap-6">
           <Link href="/tiendas" className="inline-flex items-center gap-2 rounded-full px-3 py-2 hover:bg-white/10">
-            <Store className="size-4" aria-hidden /> <span>Explorar tiendas</span>
+            <Store className="size-4" aria-hidden /> <span><T k="nav.explore" /></span>
           </Link>
           <Link href="/mis-pedidos" className="inline-flex items-center gap-2 rounded-full px-3 py-2 hover:bg-white/10">
-            <ReceiptText className="size-4" aria-hidden /> <span>Mis pedidos</span>
+            <ReceiptText className="size-4" aria-hidden /> <span><T k="nav.myOrders" /></span>
           </Link>
+          <LanguageSwitcher />
         </nav>
       </div>
     </header>

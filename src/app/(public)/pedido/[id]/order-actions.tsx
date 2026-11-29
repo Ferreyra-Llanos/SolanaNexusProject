@@ -3,10 +3,12 @@
 import { Check, Link2, Printer, ReceiptText } from 'lucide-react';
 import { useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
 import { readSavedOrders, saveOrder, type SavedOrder } from '@/lib/my-orders';
 
 /** Copiar enlace, imprimir / guardar como PDF y guardar en "Mis pedidos". */
 export function OrderActions({ order }: { order: SavedOrder }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState<boolean | null>(null);
 
@@ -33,14 +35,14 @@ export function OrderActions({ order }: { order: SavedOrder }) {
     <div className="flex flex-wrap gap-2 print:hidden">
       <button type="button" onClick={copyLink} className={button}>
         {copied ? <Check className="size-4" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
-        {copied ? 'Enlace copiado' : 'Copiar enlace'}
+        {copied ? t('order.linkCopied') : t('order.copyLink')}
       </button>
       <button type="button" onClick={() => window.print()} className={button}>
-        <Printer className="size-4" aria-hidden /> Imprimir o guardar PDF
+        <Printer className="size-4" aria-hidden /> {t('order.print')}
       </button>
       <button type="button" onClick={addToMyOrders} className={button}>
         <ReceiptText className="size-4" aria-hidden />
-        {saved === null ? 'Guardar en Mis pedidos' : saved ? 'Guardado en este dispositivo' : 'Este navegador no permite guardar'}
+        {saved === null ? t('order.save') : saved ? t('order.saved') : t('order.saveBlocked')}
       </button>
     </div>
   );

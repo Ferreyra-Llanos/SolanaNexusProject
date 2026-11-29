@@ -16,6 +16,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { LanguageSwitcher, useLocale, useT } from '@/lib/i18n/client';
+import { localizeApiError } from '@/lib/i18n/messages';
 import { saveOrder } from '@/lib/my-orders';
 import { formatUsdc, fromMicroUnits, toMicroUnits } from '@/lib/solana';
 import type { ApiErrorBody, CheckoutRequest, CheckoutResponse } from '@/types/api';
@@ -33,6 +35,8 @@ interface StoreFrontProps {
 
 export function StoreFront({ store, products, currency }: StoreFrontProps) {
   const router = useRouter();
+  const t = useT();
+  const locale = useLocale();
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -76,7 +80,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
       });
       const data = (await res.json()) as CheckoutResponse | ApiErrorBody;
       if (!res.ok || 'error' in data) {
-        setCheckoutError('error' in data ? data.error.message : 'No se pudo iniciar el pago');
+        setCheckoutError('error' in data ? localizeApiError(locale, data.error) : t('store.checkoutFailed'));
         return;
       }
       setCheckout(data);
@@ -92,7 +96,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
         createdAt: new Date().toISOString(),
       });
     } catch {
-      setCheckoutError('Error de conexión. Intenta de nuevo.');
+      setCheckoutError(t('common.connectionError'));
     } finally {
       setCheckingOut(false);
     }
@@ -110,7 +114,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
           <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/tiendas"
-              aria-label="Volver a todas las tiendas"
+              aria-label={t('store.backToStores')}
               className="rounded-lg p-1 text-white/75 hover:bg-white/10 hover:text-white"
             >
               <ArrowLeft className="size-5" />
@@ -125,15 +129,16 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white"
           >
             <ReceiptText className="size-4" aria-hidden />
-            <span className="hidden sm:inline">Mis pedidos</span>
+            <span className="hidden sm:inline">{t('nav.myOrders')}</span>
           </Link>
+          <LanguageSwitcher />
           <button
             type="button"
             onClick={() => setCartOpen(true)}
             className="relative inline-flex items-center gap-2 rounded-full bg-[#ff9a2f] px-4 py-2 text-sm font-bold text-[#24105b] hover:bg-[#ffb45e]"
           >
             <ShoppingCart className="size-4" aria-hidden />
-            <span>Carrito</span>
+            <span>{t('store.cart')}</span>
             {itemCount > 0 && (
               <span className="rounded-full bg-[#24105b] px-2 text-xs font-semibold text-white">{itemCount}</span>
             )}
@@ -150,23 +155,23 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
           )}
           {store.coverImageUrl && <div className="absolute inset-0 z-10 bg-gradient-to-r from-[#24105b]/85 via-[#24105b]/55 to-transparent" />}
           <div className={`relative z-20 max-w-2xl ${store.coverImageUrl ? 'text-white' : 'text-[#24105b]'}`}>
-            <p className={`text-xs font-bold uppercase tracking-[0.18em] ${store.coverImageUrl ? 'text-[#ffd39e]' : 'text-[#f36f0b]'}`}>Tienda de la comunidad</p>
+            <p className={`text-xs font-bold uppercase tracking-[0.18em] ${store.coverImageUrl ? 'text-[#ffd39e]' : 'text-[#f36f0b]'}`}>{t('store.community')}</p>
             <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">{store.name}</h2>
             <p className={`mt-3 flex items-center gap-2 text-sm ${store.coverImageUrl ? 'text-white/85' : 'text-[#44375d]'}`}>
               <ShieldCheck className="size-4 text-[#ff9a2f]" aria-hidden />
-              Pagos en {currency} con Solana Pay · operaciones verificables en Solana.
+              {t('store.paymentsIn', { currency })}
             </p>
           </div>
         </section>
 
         {!store.acceptsPayments && (
           <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-            Esta tienda todavía no configuró su billetera, así que por ahora no acepta pagos.
+            {t('store.noWallet')}
           </div>
         )}
 
         {products.length === 0 ? (
-          <p className="py-20 text-center text-zinc-500">Esta tienda aún no tiene productos.</p>
+          <p className="py-20 text-center text-zinc-500">{t('store.noProducts')}</p>
         ) : (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((product) => {
@@ -197,8 +202,8 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                         </p>
                         <p className={`text-xs ${soldOut ? 'text-red-600' : 'text-zinc-500'}`}>
                           {soldOut
-                            ? 'Agotado'
-                            : `${product.stock} ${product.stock === 1 ? 'disponible' : 'disponibles'}`}
+                            ? t('store.soldOut')
+                            : t(product.stock === 1 ? 'store.available.one' : 'store.available.other', { count: product.stock })}
                         </p>
                       </div>
                       {inCart > 0 ? (
@@ -215,7 +220,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                           onClick={() => setQuantity(product.id, 1)}
                           className="inline-flex items-center gap-1 rounded-full bg-[#24105b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#392078] disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <Plus className="size-4" aria-hidden /> Agregar
+                          <Plus className="size-4" aria-hidden /> {t('store.add')}
                         </button>
                       )}
                     </div>
@@ -232,16 +237,16 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
           <aside
             role="dialog"
             aria-modal="true"
-            aria-label="Carrito"
+            aria-label={t('store.cart')}
             onClick={(e) => e.stopPropagation()}
             className="flex h-full w-full max-w-md flex-col bg-white shadow-xl dark:bg-zinc-900"
           >
             <div className="flex items-center justify-between border-b border-zinc-200 p-4 dark:border-zinc-800">
-              <h2 className="text-lg font-semibold">Tu carrito</h2>
+              <h2 className="text-lg font-semibold">{t('store.yourCart')}</h2>
               <button
                 type="button"
                 onClick={() => setCartOpen(false)}
-                aria-label="Cerrar carrito"
+                aria-label={t('store.closeCart')}
                 className="rounded-full p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
                 <X className="size-5" />
@@ -249,7 +254,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
             </div>
 
             {lines.length === 0 ? (
-              <p className="flex-1 p-8 text-center text-zinc-500">El carrito está vacío.</p>
+              <p className="flex-1 p-8 text-center text-zinc-500">{t('store.emptyCart')}</p>
             ) : (
               <ul className="flex-1 divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800">
                 {lines.map(({ product, quantity }) => (
@@ -257,7 +262,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{product.name}</p>
                       <p className="text-sm text-zinc-500">
-                        {formatUsdc(product.price_usdc)} {currency} c/u
+                        {formatUsdc(product.price_usdc)} {currency} {t('store.each')}
                       </p>
                     </div>
                     <QuantityStepper
@@ -269,7 +274,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                     <button
                       type="button"
                       onClick={() => setQuantity(product.id, 0)}
-                      aria-label={`Quitar ${product.name}`}
+                      aria-label={t('store.remove', { name: product.name })}
                       className="rounded p-1 text-zinc-400 hover:text-red-600"
                     >
                       <Trash className="size-4" />
@@ -298,7 +303,7 @@ export function StoreFront({ store, products, currency }: StoreFrontProps) {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-3 font-medium text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {checkingOut && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                Pagar con Solana Pay
+                {t('store.payWithSolanaPay')}
               </button>
             </div>
           </aside>
@@ -321,12 +326,13 @@ function QuantityStepper({
   onChange: (q: number) => void;
   label: string;
 }) {
+  const t = useT();
   return (
     <div className="inline-flex items-center rounded-lg border border-zinc-300 dark:border-zinc-700">
       <button
         type="button"
         onClick={() => onChange(quantity - 1)}
-        aria-label={`Quitar una unidad de ${label}`}
+        aria-label={t('store.removeOne', { name: label })}
         className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
       >
         <Minus className="size-3.5" />
@@ -338,7 +344,7 @@ function QuantityStepper({
         type="button"
         onClick={() => onChange(quantity + 1)}
         disabled={quantity >= max}
-        aria-label={`Agregar una unidad de ${label}`}
+        aria-label={t('store.addOne', { name: label })}
         className="p-2 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
       >
         <Plus className="size-3.5" />

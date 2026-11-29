@@ -1,12 +1,15 @@
 import { ArrowRight, Bot, QrCode, ShieldCheck, Store } from 'lucide-react';
 import Link from 'next/link';
 
+import { T } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/messages';
+
 import { BrandHeader } from './(public)/brand-header';
 
-const FEATURES = [
-  { icon: QrCode, title: 'Cobros con Solana Pay', text: 'Tus clientes pagan con su wallet mediante QR o desde el navegador.' },
-  { icon: ShieldCheck, title: 'Historial verificable', text: 'Las órdenes pagadas se comprueban con datos de la transacción en Solana.' },
-  { icon: Bot, title: 'Nex, tu asistente', text: 'Consulta tus ventas y ayuda a tus clientes a encontrar productos.' },
+const FEATURES: { icon: typeof QrCode; title: MessageKey; text: MessageKey }[] = [
+  { icon: QrCode, title: 'home.f1.title', text: 'home.f1.text' },
+  { icon: ShieldCheck, title: 'home.f2.title', text: 'home.f2.text' },
+  { icon: Bot, title: 'home.f3.title', text: 'home.f3.text' },
 ];
 
 export default function Home() {
@@ -18,20 +21,20 @@ export default function Home() {
           <div className="mx-auto grid max-w-7xl items-center gap-8 px-5 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-[#24105b]/15 bg-white/70 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#492c7c]">
-                <Store className="size-3.5" aria-hidden /> Comercio local, conectado
+                <Store className="size-3.5" aria-hidden /> <T k="common.localCommerce" />
               </p>
               <h1 className="mt-5 max-w-3xl text-4xl font-black leading-[1.02] tracking-tight text-[#24105b] sm:text-6xl">
-                Tu tienda en línea.<br />Tus pagos en <span className="text-[#f36f0b]">Solana.</span>
+                <T k="home.h1a" /><br /><T k="home.h1b" /> <span className="text-[#f36f0b]">Solana.</span>
               </h1>
               <p className="mt-5 max-w-2xl text-base leading-7 text-[#44375d] sm:text-lg">
-                Publica tus productos, cobra con Solana Pay y lleva un registro verificable de cada venta.
+                <T k="home.lead" />
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <Link href="/tiendas" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#24105b] px-6 py-3 font-semibold text-white shadow-lg shadow-[#24105b]/20 transition hover:bg-[#392078]">
-                  Explorar tiendas <ArrowRight className="size-4" aria-hidden />
+                  <T k="nav.explore" /> <ArrowRight className="size-4" aria-hidden />
                 </Link>
                 <Link href="/login" className="inline-flex items-center justify-center rounded-full border border-[#24105b]/20 bg-white/70 px-6 py-3 font-semibold text-[#24105b] hover:bg-white">
-                  Crear mi tienda
+                  <T k="home.createStore" />
                 </Link>
               </div>
             </div>
@@ -50,8 +53,8 @@ export default function Home() {
                 </div>
               </div>
               <div className="absolute right-1 bottom-6 rounded-2xl bg-[#24105b] px-5 py-4 text-white shadow-xl sm:right-0">
-                <div className="flex items-center gap-2 font-bold"><ShieldCheck className="size-5 text-[#ffaf55]" /> Pago verificable</div>
-                <p className="mt-1 pl-7 text-xs text-white/70">En Solana</p>
+                <div className="flex items-center gap-2 font-bold"><ShieldCheck className="size-5 text-[#ffaf55]" /> <T k="common.verifiablePayment" /></div>
+                <p className="mt-1 pl-7 text-xs text-white/70"><T k="common.onSolana" /></p>
               </div>
             </div>
           </div>
@@ -61,13 +64,13 @@ export default function Home() {
           {FEATURES.map(({ icon: Icon, title, text }) => (
             <article key={title} className="rounded-[1.7rem] bg-[#24105b] p-6 text-white shadow-lg shadow-[#24105b]/10">
               <span className="flex size-12 items-center justify-center rounded-xl bg-white/10 text-[#ffaf55]"><Icon className="size-7" aria-hidden /></span>
-              <h2 className="mt-4 font-bold">{title}</h2>
-              <p className="mt-1 text-sm leading-5 text-white/75">{text}</p>
+              <h2 className="mt-4 font-bold"><T k={title} /></h2>
+              <p className="mt-1 text-sm leading-5 text-white/75"><T k={text} /></p>
             </article>
           ))}
         </section>
       </main>
-      <footer className="bg-[#24105b] px-5 py-5 text-center text-xs text-white/60">Vertice · Comercio digital para emprendedores</footer>
+      <footer className="bg-[#24105b] px-5 py-5 text-center text-xs text-white/60"><T k="home.footer" /></footer>
     </div>
   );
 }

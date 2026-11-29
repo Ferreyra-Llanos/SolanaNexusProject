@@ -68,6 +68,7 @@ export type PublicNexUIMessage = UIMessage<unknown, never, PublicNexTools>;
 const bodySchema = z.object({
   messages: z.unknown(),
   storeSlug: z.string().max(60).optional(),
+  locale: z.enum(['es', 'en']).optional(),
 });
 
 /** POST /api/nex — Nex para clientes (público, sin sesión, solo datos públicos). */
@@ -85,10 +86,12 @@ export async function POST(request: Request) {
 
   let messages: UIMessage[];
   let storeSlug: string | undefined;
+  let locale: 'es' | 'en' = 'es';
   try {
     const body = bodySchema.parse(await request.json());
     messages = sanitizeChatMessages(await validateUIMessages({ messages: body.messages }), 12, 500);
     storeSlug = body.storeSlug && isValidSlug(body.storeSlug) ? body.storeSlug : undefined;
+    locale = body.locale ?? 'es';
   } catch {
     return jsonError(400, 'INVALID_BODY', 'Mensajes inválidos');
   }
@@ -115,7 +118,10 @@ export async function POST(request: Request) {
         : 'El cliente está en el directorio general de tiendas.',
       'Ayudas a encontrar productos y tiendas, comparar precios y responder dudas sobre el catálogo.',
       'Si te preguntan quién eres, di que eres Nex, el asistente de VERTICE. No menciones qué empresa o modelo de IA hay detrás.',
-      'Responde en español, breve y amable, en texto plano: sin Markdown (nada de **, # ni tablas). Para listas usa guiones.',
+      locale === 'en'
+        ? 'El cliente eligió la página en inglés: responde en inglés (salvo que te escriba en otro idioma; entonces usa el suyo).'
+        : 'Responde en el idioma en que te escriba el cliente; por defecto, en español.',
+      'Sé breve y amable, en texto plano: sin Markdown (nada de **, # ni tablas). Para listas usa guiones.',
       'REGLA PRINCIPAL: todo dato de productos, precios, stock o tiendas debe salir de una herramienta. Nunca inventes productos ni precios.',
       'Busca todas las veces que necesites para dar una buena respuesta (por ejemplo, para comparar tiendas o precios). En cada búsqueda pon juntas las palabras útiles: lo que pidió el cliente y, si es algo general, palabras concretas relacionadas (p. ej. "algo dulce" -> "dulce alfajor chocolate torta galletas"). No repitas la misma búsqueda con variantes mínimas.',
       'Si la herramienta responde noExactMatches, di en una frase que no hay exactamente eso y ofrece las alternatives que trae (si no trae ninguna, di que por ahora no hay productos que coincidan). No hace falta volver a buscar lo mismo.',

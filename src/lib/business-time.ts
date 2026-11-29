@@ -7,14 +7,17 @@
 export const BUSINESS_TIME_ZONE =
   process.env.NEXT_PUBLIC_BUSINESS_TIME_ZONE?.trim() || 'America/Argentina/Buenos_Aires';
 
-const LOCALE = 'es-AR';
+export type DateLocale = 'es' | 'en';
+const INTL_LOCALE: Record<DateLocale, string> = { es: 'es-AR', en: 'en-US' };
 
 /** Fecha y hora en la zona del negocio, con el desfase visible (p. ej. "GMT-3"). */
 export function formatBusinessDateTime(
   value: string | Date,
   dateStyle: 'medium' | 'long' = 'medium',
+  locale: DateLocale = 'es',
 ): string {
   const date = new Date(value);
+  const LOCALE = INTL_LOCALE[locale];
   const base = date.toLocaleString(LOCALE, {
     dateStyle,
     timeStyle: 'short',
@@ -27,8 +30,8 @@ export function formatBusinessDateTime(
   return zone ? `${base} (${zone})` : base;
 }
 
-export function formatBusinessDate(value: string | Date): string {
-  return new Date(value).toLocaleDateString(LOCALE, { dateStyle: 'medium', timeZone: BUSINESS_TIME_ZONE });
+export function formatBusinessDate(value: string | Date, locale: DateLocale = 'es'): string {
+  return new Date(value).toLocaleDateString(INTL_LOCALE[locale], { dateStyle: 'medium', timeZone: BUSINESS_TIME_ZONE });
 }
 
 /** YYYY-MM-DD de `date` en la zona del negocio. */

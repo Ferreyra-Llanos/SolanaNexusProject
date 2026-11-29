@@ -23,6 +23,7 @@ import type { UiWalletAccount } from '@wallet-standard/react';
 import { CircleCheck, LoaderCircle, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
+import { useT, type Translate } from '@/lib/i18n/client';
 import { explorerTxUrl, getRpcUrl } from '@/lib/solana';
 import { buildPaymentMessage } from '@/lib/solana-pay-tx';
 
@@ -30,37 +31,37 @@ import { DEVNET_CHAIN as CHAIN, WalletPicker } from '../../wallet-picker';
 const CONFIRM_TIMEOUT_MS = 60_000;
 
 /** Mensaje claro para los errores más comunes al pagar. */
-function friendlyError(error: unknown): string {
+function friendlyError(error: unknown, t: Translate): string {
   const message = error instanceof Error ? error.message : String(error);
   if (error instanceof CreateTransferError) {
     switch (message) {
       case 'insufficient funds':
-        return 'Tu wallet no tiene saldo suficiente en Devnet para este pago.';
+        return t('wallet.err.insufficient');
       case 'sender not found':
-        return 'Tu wallet no tiene SOL en Devnet. Cárgalo gratis en faucet.solana.com.';
+        return t('wallet.err.noSol');
       case 'sender not initialized':
-        return 'Tu wallet no tiene USDC en Devnet. Cárgalo gratis en faucet.circle.com.';
+        return t('wallet.err.noUsdc');
       case 'recipient not initialized':
-        return 'La billetera de la tienda todavía no puede recibir USDC. Avísale a la tienda.';
+        return t('wallet.err.recipientUsdc');
       default:
-        return `No se pudo armar el pago (${message}).`;
+        return t('wallet.err.build', { message });
     }
   }
-  if (/reject|denied|cancel/i.test(message)) return 'Cancelaste el pago en tu wallet.';
+  if (/reject|denied|cancel/i.test(message)) return t('wallet.err.cancelled');
 
   // Errores de la simulación previa al envío (preflight) del RPC.
   const detail = errorDetail(error);
   if (/no record of a prior credit|AccountNotFound/i.test(detail)) {
-    return 'Tu wallet no tiene SOL en Devnet para pagar la comisión. Cárgalo gratis en faucet.solana.com.';
+    return t('wallet.err.noSolFee');
   }
   if (/insufficient (lamports|funds)/i.test(detail)) {
-    return 'Tu wallet no tiene saldo suficiente en Devnet para este pago y su comisión.';
+    return t('wallet.err.insufficientFee');
   }
   if (/blockhash not found|BlockhashNotFound/i.test(detail)) {
-    return 'La transacción venció antes de enviarse. Toca "Pagar con mi wallet" de nuevo.';
+    return t('wallet.err.expired');
   }
   const short = detail.length > 160 ? `${detail.slice(0, 160)}…` : detail;
-  return `La wallet no pudo enviar el pago. Revisa que esté en la red Devnet e intenta de nuevo.${short ? ` (Detalle: ${short})` : ''}`;
+  return `${t('wallet.err.generic')}${short ? ` (${t('wallet.err.detail')}: ${short})` : ''}`;
 }
 
 /** Junta el mensaje, la causa y los logs de simulación de un error del RPC o de la wallet. */
@@ -78,6 +79,7 @@ function errorDetail(error: unknown): string {
 }
 
 export function WalletPay({ solanaPayUrl, disabled }: { solanaPayUrl: string; disabled?: boolean }) {
+  const t = useT();
   const [account, setAccount] = useState<UiWalletAccount | null>(null);
 
   if (account) {
@@ -88,8 +90,8 @@ export function WalletPay({ solanaPayUrl, disabled }: { solanaPayUrl: string; di
   return (
     <WalletPicker
       feature="solana:signTransaction"
-      prompt="Paga desde este navegador:"
-      mobileHint={'Se abre dentro de la app de Phantom. Ahí vuelve a agregar el producto y toca "Pagar con mi wallet".'}
+      prompt={t('wallet.prompt')}
+      mobileHint={t('wallet.mobileHint')}
       onConnected={setAccount}
     />
   );
@@ -101,7 +103,7 @@ async function waitForConfirmation(rpc: ReturnType<typeof createSolanaRpc>, sign
   while (Date.now() < deadline) {
     const { value } = await rpc.getSignatureStatuses([signature]).send();
     const status = value[0];
-    if (status?.err) throw new Error(`La red rechazó el pago: ${JSON.stringify(status.err)}`);
+    if (status?.err) throw new Error(`TX_FAILED:${JSON.stringify(status.err)}`);
     if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') return;
     await new Promise((r) => setTimeout(r, 1500));
   }
@@ -123,6 +125,7 @@ function PayWithAccount({
   // no depende de la red que tenga seleccionada la wallet (en el celular,
   // Phantom envía por su propia red y el pago podía no llegar a Devnet).
   const signer = useWalletAccountTransactionSigner(account, CHAIN);
+  const t = useT();
   const [state, setState] = useState<'idle' | 'signing' | 'sending' | 'confirmed'>('idle');
   const [signature, setSignature] = useState<Signature | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -148,10 +151,10 @@ function PayWithAccount({
       console.error('[wallet-pay]', e);
       setError(
         e instanceof Error && e.message === 'NOT_LANDED'
-          ? 'El pago no apareció en Devnet después de un minuto. Puedes intentarlo de nuevo: no se cobró dos veces si no llegó.'
-          : e instanceof Error && e.message.startsWith('La red rechazó')
-            ? e.message
-            : friendlyError(e),
+          ? t('wallet.err.notLanded')
+          : e instanceof Error && e.message.startsWith('TX_FAILED:')
+            ? t('wallet.err.rejected', { detail: e.message.slice('TX_FAILED:'.length) })
+            : friendlyError(e, t),
       );
       setState('idle');
     }
@@ -160,7 +163,7 @@ function PayWithAccount({
   const short = `${account.address.slice(0, 4)}…${account.address.slice(-4)}`;
   const explorerLink = signature && (
     <a href={explorerTxUrl(signature)} target="_blank" rel="noopener noreferrer" className="underline">
-      ver en Explorer
+      {t('common.viewInExplorer')}
     </a>
   );
 
@@ -168,7 +171,7 @@ function PayWithAccount({
     return (
       <p className="flex items-center justify-center gap-2 text-sm text-emerald-700 dark:text-emerald-400" aria-live="polite">
         <CircleCheck className="size-4" aria-hidden />
-        <span>Pago registrado en Solana ({explorerLink}). Confirmando tu pedido…</span>
+        <span>{t('wallet.registered')} ({explorerLink}). {t('wallet.confirmingOrder')}</span>
       </p>
     );
   }
@@ -183,16 +186,16 @@ function PayWithAccount({
       >
         {state !== 'idle' ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Wallet className="size-4" aria-hidden />}
         {state === 'signing'
-          ? 'Aprueba el pago en tu wallet…'
+          ? t('wallet.approve')
           : state === 'sending'
-            ? 'Enviando el pago a Solana…'
-            : 'Pagar con mi wallet'}
+            ? t('wallet.sending')
+            : t('wallet.pay')}
       </button>
-      {state === 'sending' && signature && <p className="text-xs text-zinc-500">Transacción enviada · {explorerLink}</p>}
+      {state === 'sending' && signature && <p className="text-xs text-zinc-500">{t('wallet.sent')} · {explorerLink}</p>}
       <p className="text-xs text-zinc-500">
-        Cuenta {short} ·{' '}
+        {t('wallet.account')} {short} ·{' '}
         <button type="button" onClick={onReset} className="underline hover:text-zinc-700 dark:hover:text-zinc-300">
-          usar otra wallet
+          {t('wallet.useAnother')}
         </button>
       </p>
       {error && (

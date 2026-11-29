@@ -5,6 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/messages';
+
 import { STORE_SEARCH_EVENT, syncStoreSearch } from './store-search';
 
 export interface DirectoryStore {
@@ -26,10 +29,10 @@ function normalize(text: string) {
     .toLowerCase();
 }
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Todas las tiendas' },
-  { id: 'payments', label: 'Aceptan pagos' },
-  { id: 'products', label: 'Con productos' },
+const FILTERS: { id: Filter; label: MessageKey }[] = [
+  { id: 'all', label: 'dir.filter.all' },
+  { id: 'payments', label: 'dir.filter.payments' },
+  { id: 'products', label: 'dir.filter.products' },
 ];
 
 export function StoreDirectory({
@@ -47,6 +50,7 @@ export function StoreDirectory({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<Filter>('all');
+  const t = useT();
   useEffect(() => {
     const handleSearch = (event: Event) => {
       if (event instanceof CustomEvent && typeof event.detail === 'string') setQuery(event.detail);
@@ -69,7 +73,7 @@ export function StoreDirectory({
       <div className="flex flex-col gap-4 rounded-[1.7rem] bg-[#24105b] p-4 text-white shadow-xl shadow-[#24105b]/10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <form action="/tiendas" method="get" role="search" className="relative w-full sm:max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#51456e]" aria-hidden />
-          <label htmlFor="store-search" className="sr-only">Buscar tiendas</label>
+          <label htmlFor="store-search" className="sr-only">{t('dir.searchLabel')}</label>
           <input
             id="store-search"
             name="q"
@@ -79,16 +83,16 @@ export function StoreDirectory({
               setQuery(event.target.value);
               syncStoreSearch(event.target.value);
             }}
-            placeholder="Busca por nombre de tienda..."
+            placeholder={t('dir.searchPlaceholder')}
             className="w-full rounded-full border border-white/70 bg-white py-3 pr-4 pl-11 text-sm text-[#211541] outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-[#ff9a2f]"
           />
         </form>
         <p className="text-sm text-white/75" aria-live="polite">
-          <span className="font-bold text-white">{filtered.length}</span> en esta página · {total} {total === 1 ? 'tienda' : 'tiendas'} en total
+          <span className="font-bold text-white">{filtered.length}</span> {t(total === 1 ? 'dir.count.one' : 'dir.count.other', { total })}
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2" aria-label="Filtrar tiendas">
+      <div className="flex flex-wrap gap-2" aria-label={t('dir.filterLabel')}>
         {FILTERS.map(({ id, label }) => {
           const active = filter === id;
           return (
@@ -99,7 +103,7 @@ export function StoreDirectory({
               onClick={() => setFilter(id)}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${active ? 'bg-[#24105b] text-white shadow-md' : 'border border-[#24105b]/15 bg-white text-[#38265e] hover:border-[#f36f0b]/50 hover:bg-[#fff8ef]'}`}
             >
-              {active && <Check className="size-3.5" aria-hidden />}{label}
+              {active && <Check className="size-3.5" aria-hidden />}{t(label)}
             </button>
           );
         })}
@@ -108,16 +112,16 @@ export function StoreDirectory({
       {stores.length === 0 ? (
         <div className="rounded-[1.7rem] border border-dashed border-[#24105b]/20 bg-white px-6 py-16 text-center">
           <Store className="mx-auto size-10 text-[#f36f0b]" aria-hidden />
-          <h3 className="mt-4 text-lg font-bold text-[#24105b]">Pronto habrá nuevas tiendas</h3>
-          <p className="mt-1 text-sm text-zinc-600">Todavía no hay tiendas publicadas en el directorio.</p>
-          <Link href="/login" className="mt-5 inline-flex rounded-full bg-[#24105b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#392078]">Crea la primera tienda</Link>
+          <h3 className="mt-4 text-lg font-bold text-[#24105b]">{t('dir.empty.title')}</h3>
+          <p className="mt-1 text-sm text-zinc-600">{t('dir.empty.text')}</p>
+          <Link href="/login" className="mt-5 inline-flex rounded-full bg-[#24105b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#392078]">{t('dir.empty.cta')}</Link>
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-[1.7rem] border border-dashed border-[#24105b]/20 bg-white px-6 py-14 text-center">
           <Search className="mx-auto size-8 text-[#f36f0b]" aria-hidden />
-          <p className="mt-3 font-semibold text-[#24105b]">No encontramos tiendas con esos filtros</p>
-          <p className="mt-1 text-sm text-zinc-600">Prueba otro nombre o cambia el filtro.</p>
-          <button type="button" onClick={() => { setQuery(''); syncStoreSearch(''); setFilter('all'); }} className="mt-4 text-sm font-semibold text-[#6d42a4] underline underline-offset-4">Limpiar búsqueda</button>
+          <p className="mt-3 font-semibold text-[#24105b]">{t('dir.none.title')}</p>
+          <p className="mt-1 text-sm text-zinc-600">{t('dir.none.text')}</p>
+          <button type="button" onClick={() => { setQuery(''); syncStoreSearch(''); setFilter('all'); }} className="mt-4 text-sm font-semibold text-[#6d42a4] underline underline-offset-4">{t('dir.none.clear')}</button>
         </div>
       ) : (
         <ul id="store-results" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -139,7 +143,7 @@ export function StoreDirectory({
                     </>
                   )}
                   <span className="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#38265e] shadow-sm">
-                    <ShoppingBag className="size-3" aria-hidden /> {store.productCount} {store.productCount === 1 ? 'producto' : 'productos'}
+                    <ShoppingBag className="size-3" aria-hidden /> {t(store.productCount === 1 ? 'dir.products.one' : 'dir.products.other', { count: store.productCount })}
                   </span>
                 </div>
                 <div className="flex flex-1 items-start justify-between gap-3 p-5">
@@ -147,7 +151,7 @@ export function StoreDirectory({
                     <h3 className="truncate text-lg font-bold text-[#24105b] group-hover:text-[#6d42a4]">{store.name}</h3>
                     {store.description && <p className="mt-1 line-clamp-2 text-sm leading-5 text-[#625671]">{store.description}</p>}
                     <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${store.acceptsPayments ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {store.acceptsPayments ? <><WalletCards className="size-3.5" aria-hidden /> Acepta pagos con wallet</> : 'Aún no acepta pagos'}
+                      {store.acceptsPayments ? <><WalletCards className="size-3.5" aria-hidden /> {t('dir.acceptsPayments')}</> : t('dir.noPayments')}
                     </p>
                   </div>
                   <span className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f5f0fb] text-[#38265e] transition group-hover:bg-[#24105b] group-hover:text-white">
@@ -161,14 +165,14 @@ export function StoreDirectory({
       )}
 
       {pageCount > 1 && (
-        <nav aria-label="Páginas de tiendas" className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <nav aria-label={t('dir.pagesLabel')} className="flex flex-wrap items-center justify-center gap-3 pt-2">
           {page > 1 ? (
-            <Link href={pageHref(page - 1, query)} className="rounded-full border border-[#24105b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#38265e] hover:bg-[#fff8ef]">Anterior</Link>
-          ) : <span className="rounded-full border border-[#24105b]/10 px-4 py-2 text-sm text-zinc-400">Anterior</span>}
-          <span className="text-sm text-zinc-600">Página {page} de {pageCount}</span>
+            <Link href={pageHref(page - 1, query)} className="rounded-full border border-[#24105b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#38265e] hover:bg-[#fff8ef]">{t('common.prev')}</Link>
+          ) : <span className="rounded-full border border-[#24105b]/10 px-4 py-2 text-sm text-zinc-400">{t('common.prev')}</span>}
+          <span className="text-sm text-zinc-600">{t('common.pageOf', { page, pageCount })}</span>
           {page < pageCount ? (
-            <Link href={pageHref(page + 1, query)} className="rounded-full border border-[#24105b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#38265e] hover:bg-[#fff8ef]">Siguiente</Link>
-          ) : <span className="rounded-full border border-[#24105b]/10 px-4 py-2 text-sm text-zinc-400">Siguiente</span>}
+            <Link href={pageHref(page + 1, query)} className="rounded-full border border-[#24105b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#38265e] hover:bg-[#fff8ef]">{t('common.next')}</Link>
+          ) : <span className="rounded-full border border-[#24105b]/10 px-4 py-2 text-sm text-zinc-400">{t('common.next')}</span>}
         </nav>
       )}
     </div>
