@@ -34,8 +34,26 @@ interface PaymentModalProps {
 
 type PaidResult = Extract<VerifyResponse, { status: 'PAID' }>;
 
+/**
+ * Contenido del QR. Con HTTPS es una "transaction request" (/api/pay/<id>): la
+ * wallet le pide la transacción al servidor, que incluye el memo y la reference.
+ * Sin HTTPS (desarrollo local) las wallets no pueden llamar al servidor, así que
+ * se usa la "transfer request", donde la wallet arma la transacción.
+ */
+function paymentQr(checkout: CheckoutResponse) {
+  if (typeof window === 'undefined' || window.location.protocol !== 'https:') {
+    return { value: checkout.solanaPayUrl, transactionRequest: false };
+  }
+  return { value: `solana:${window.location.origin}/api/pay/${checkout.orderId}`, transactionRequest: true };
+}
+
 export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
   const t = useT();
+  // El modal solo se monta en el navegador (tras un clic), así que se puede leer window.
+  const [qr] = useState(() => paymentQr(checkout));
+  const [qrOpenByDefault] = useState(
+    () => typeof navigator !== 'undefined' && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),
+  );
   const [paid, setPaid] = useState<PaidResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [networkIssue, setNetworkIssue] = useState(false);
@@ -145,28 +163,29 @@ export function PaymentModal({ checkout, onPaid, onClose }: PaymentModalProps) {
             </div>
 
             {/*
-              El QR (transfer request) queda como alternativa: en las pruebas, algunas wallets
-              enviaron el pago sin memo ni reference y no se pudo confirmar. La solución definitiva
-              es una "transaction request", que requiere el sitio desplegado con HTTPS.
+              QR para pagar desde el celular. Abierto por defecto en la computadora; en el celular
+              se paga con el botón de arriba (no se puede escanear la propia pantalla).
             */}
-            <details className="group mt-4 rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <details open={qr.transactionRequest && qrOpenByDefault} className="group mt-4 rounded-lg border border-zinc-200 dark:border-zinc-800">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/60 [&::-webkit-details-marker]:hidden">
                 <span className="flex items-center gap-2">
                   <QrCode className="size-4" aria-hidden />
-                  {t('pay.showQr')}
+                  {t(qr.transactionRequest ? 'pay.qrTitle' : 'pay.showQr')}
                 </span>
                 <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
               </summary>
               <div className="px-3 pb-3">
-                <p className="mt-1 flex items-start gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                  <TriangleExclamationPoint className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  <span>
-                    {t('pay.qrWarning')}
-                  </span>
-                </p>
+                {qr.transactionRequest ? (
+                  <p className="mt-1 text-center text-xs text-zinc-600 dark:text-zinc-400">{t('pay.qrHint')}</p>
+                ) : (
+                  <p className="mt-1 flex items-start gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                    <TriangleExclamationPoint className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <span>{t('pay.qrWarning')}</span>
+                  </p>
+                )}
                 <div className="mt-3 flex justify-center">
                   <div className="rounded-xl bg-white p-3 ring-1 ring-zinc-200">
-                    <QRCodeSVG value={checkout.solanaPayUrl} size={200} level="M" marginSize={0} />
+                    <QRCodeSVG value={qr.value} size={200} level="M" marginSize={0} />
                   </div>
                 </div>
               </div>

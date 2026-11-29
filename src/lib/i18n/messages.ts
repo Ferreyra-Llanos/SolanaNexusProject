@@ -115,6 +115,8 @@ const es = {
   'pay.title': 'Paga tu pedido',
   'pay.subtitle': 'Paga desde este navegador con una wallet (Phantom, Solflare) configurada en',
   'pay.showQr': '¿Pagas desde otro dispositivo? Mostrar QR',
+  'pay.qrTitle': 'Pagar desde el celular con QR',
+  'pay.qrHint': 'Escanéalo con Phantom o Solflare (en Devnet). La wallet recibe el pago ya preparado con los datos del pedido.',
   'pay.qrWarning':
     'Experimental: algunas wallets envían el pago sin los datos del pedido y no se confirma solo. Si puedes, usa "Pagar con mi wallet".',
   'pay.unlinked.title': 'Llegó una transferencia por este monto, pero sin los datos del pedido.',
@@ -486,6 +488,8 @@ const en: Record<MessageKey, string> = {
   'pay.title': 'Pay for your order',
   'pay.subtitle': 'Pay from this browser with a wallet (Phantom, Solflare) set to',
   'pay.showQr': 'Paying from another device? Show QR code',
+  'pay.qrTitle': 'Pay from your phone with a QR code',
+  'pay.qrHint': 'Scan it with Phantom or Solflare (on Devnet). Your wallet receives the payment already prepared with the order details.',
   'pay.qrWarning':
     "Experimental: some wallets send the payment without the order details, so it isn't confirmed automatically. If you can, use \"Pay with my wallet\".",
   'pay.unlinked.title': 'A transfer for this amount arrived, but without the order details.',

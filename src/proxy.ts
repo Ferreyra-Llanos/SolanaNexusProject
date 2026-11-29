@@ -52,6 +52,6 @@ const PROTECTED_PREFIXES = ['/productos', '/ventas', '/asistente', '/onboarding'
 export const config = {
   matcher: [
     // Todo excepto assets estáticos, imágenes y las APIs públicas de pago.
-    '/((?!_next/static|_next/image|favicon.ico|api/checkout|api/verify|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|api/checkout|api/verify|api/pay|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

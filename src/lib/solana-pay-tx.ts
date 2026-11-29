@@ -10,8 +10,12 @@
 import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token';
 import { CreateTransferError, createTransfer, parseURL } from '@solana/pay';
 import {
+  address,
   appendTransactionMessageInstructions,
+  compileTransaction,
+  createNoopSigner,
   createTransactionMessage,
+  getBase64EncodedWireTransaction,
   isSolanaError,
   pipe,
   SOLANA_ERROR__ACCOUNTS__ACCOUNT_NOT_FOUND,
@@ -65,4 +69,17 @@ export async function buildPaymentMessage(rpc: PaymentRpc, payer: TransactionSig
     (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
     (m) => appendTransactionMessageInstructions(instructions, m),
   );
+}
+
+/**
+ * Solana Pay "transaction request": arma en el servidor la misma transacción
+ * (Memo + transferencia con la reference) para la cuenta que escaneó el QR y
+ * la devuelve sin firmar, en base64. La wallet solo firma y envía, así que no
+ * puede omitir el memo ni la reference (lo que sí pasaba con el QR de
+ * "transfer request", donde la wallet arma la transacción).
+ */
+export async function buildTransactionRequest(rpc: PaymentRpc, account: string, solanaPayUrl: string): Promise<string> {
+  const payer = createNoopSigner(address(account));
+  const message = await buildPaymentMessage(rpc, payer, solanaPayUrl);
+  return getBase64EncodedWireTransaction(compileTransaction(message));
 }
