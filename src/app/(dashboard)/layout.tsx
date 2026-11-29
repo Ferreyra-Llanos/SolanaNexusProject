@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 
 import { signOut } from '@/app/(auth)/login/actions';
 import { requireStore } from '@/lib/auth';
+import { LanguageSwitcher, T } from '@/lib/i18n/client';
 
 import { DashboardNav } from './dashboard-nav';
 
@@ -23,9 +24,12 @@ export default function DashboardLayout({ children }: LayoutProps<'/'>) {
             </Link>
             <DashboardNav />
           </div>
-          <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-full bg-white/10" />}>
-            <UserMenu />
-          </Suspense>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-full bg-white/10" />}>
+              <UserMenu />
+            </Suspense>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
@@ -42,7 +46,7 @@ async function UserMenu() {
         target="_blank"
         className="inline-flex items-center gap-1 text-white/90 hover:text-[#ffb45e] hover:underline"
       >
-        Ver mi tienda <ExternalLink className="size-3.5" aria-hidden />
+        <T k="dash.viewStore" /> <ExternalLink className="size-3.5" aria-hidden />
       </Link>
       <span className="hidden max-w-48 truncate text-white/60 sm:inline" title={user.email}>
         {user.email}
@@ -50,10 +54,10 @@ async function UserMenu() {
       <form action={signOut}>
         <button
           type="submit"
-          aria-label="Cerrar sesión"
           className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
         >
-          <LogOut className="size-4" />
+          <LogOut className="size-4" aria-hidden />
+          <span className="sr-only"><T k="dash.signOut" /></span>
         </button>
       </form>
     </div>

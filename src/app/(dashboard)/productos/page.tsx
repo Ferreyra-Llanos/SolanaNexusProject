@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { requireStore } from '@/lib/auth';
+import { T } from '@/lib/i18n/client';
 import { getPaymentCurrency } from '@/lib/solana';
 
 import { ProductManager } from './product-manager';
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: 'Productos · VERTICE' };
 export default function ProductosPage() {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Productos</h1>
+      <h1 className="text-2xl font-semibold"><T k="dash.nav.products" /></h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200 dark:bg-zinc-800" />}>
         <ProductosContent />
       </Suspense>

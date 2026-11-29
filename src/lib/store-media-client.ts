@@ -1,5 +1,6 @@
 'use client';
 
+import type { MessageKey } from '@/lib/i18n/messages';
 import { createClient } from '@/lib/supabase/client';
 import { STORE_IMAGE_MAX_BYTES, STORE_MEDIA_BUCKET } from '@/lib/store-media';
 
@@ -11,10 +12,11 @@ const EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-export function validateStoreImage(file: File): string | null {
-  if (!EXTENSIONS[file.type]) return 'Elige una imagen JPG, PNG o WebP.';
-  if (file.size > STORE_IMAGE_MAX_BYTES) return 'La imagen debe pesar 5 MB o menos.';
-  if (file.size === 0) return 'El archivo está vacío.';
+/** Devuelve la clave del mensaje de error (ver src/lib/i18n/messages.ts) o null si la imagen es válida. */
+export function validateStoreImage(file: File): MessageKey | null {
+  if (!EXTENSIONS[file.type]) return 'media.err.type';
+  if (file.size > STORE_IMAGE_MAX_BYTES) return 'media.err.size';
+  if (file.size === 0) return 'media.err.empty';
   return null;
 }
 
@@ -22,7 +24,7 @@ export async function uploadStoreImage(
   storeId: string,
   area: 'cover' | 'products',
   file: File,
-): Promise<{ url: string } | { error: string }> {
+): Promise<{ url: string } | { error: MessageKey }> {
   const validationError = validateStoreImage(file);
   if (validationError) return { error: validationError };
 
@@ -33,7 +35,7 @@ export async function uploadStoreImage(
     contentType: file.type,
     upsert: false,
   });
-  if (error) return { error: 'No se pudo subir la imagen. Intenta de nuevo.' };
+  if (error) return { error: 'media.err.upload' };
 
   const { data } = supabase.storage.from(STORE_MEDIA_BUCKET).getPublicUrl(path);
   return { url: data.publicUrl };
