@@ -36,6 +36,8 @@ type OrderRow = {
   /** Recibo on-chain (programa emprendechain_receipts): PDA y transacción. */
   receipt_address: string | null;
   receipt_signature: string | null;
+  expires_at: string | null;
+  stock_reserved: boolean;
   created_at: string;
   paid_at: string | null;
 };
@@ -132,6 +134,8 @@ export type Database = {
           customer_ref?: string | null;
           receipt_address?: string | null;
           receipt_signature?: string | null;
+          expires_at?: string | null;
+          stock_reserved?: boolean;
           created_at?: string;
           paid_at?: string | null;
         };
@@ -148,6 +152,8 @@ export type Database = {
           customer_ref?: string | null;
           receipt_address?: string | null;
           receipt_signature?: string | null;
+          expires_at?: string | null;
+          stock_reserved?: boolean;
           created_at?: string;
           paid_at?: string | null;
         };
@@ -166,7 +172,25 @@ export type Database = {
     Functions: {
       mark_order_paid: {
         Args: { p_order_id: string; p_tx_signature: string; p_customer_ref?: string | null };
-        Returns: OrderRow;
+        Returns: OrderRow[];
+      };
+      create_checkout_order: {
+        Args: {
+          p_order_id: string;
+          p_store_id: string;
+          p_items: Json;
+          p_total_usdc: number;
+          p_reference_key: string;
+          p_recipient_address: string;
+          p_order_hash: string;
+          p_expires_in_seconds?: number;
+        };
+        Returns: OrderRow[];
+      };
+      expire_pending_orders: { Args: { p_order_id?: string | null }; Returns: number };
+      consume_rate_limit: {
+        Args: { p_bucket: string; p_key_hash: string; p_limit: number; p_window_seconds: number };
+        Returns: { allowed: boolean; retry_after_sec: number }[];
       };
     };
     Enums: { [_ in never]: never };

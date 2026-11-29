@@ -1,6 +1,7 @@
 import { Info, UserCheck } from 'lucide-react';
 
 import type { CustomerMetrics } from '@/lib/analytics';
+import { formatBusinessDate } from '@/lib/business-time';
 import { formatUsdc } from '@/lib/solana';
 
 import { CustomerChart } from './customer-chart';
@@ -128,7 +129,7 @@ export function CustomerInsights({ metrics, currency }: { metrics: CustomerMetri
                     <td className="py-2 text-right">{formatUsdc(cust.spentUsdc)}</td>
                     <td className="py-2 text-right">{cust.lifetimeOrders}</td>
                     <td className="py-2 pl-4 whitespace-nowrap text-zinc-500">
-                      {new Date(cust.firstPurchaseAt).toLocaleDateString('es', { dateStyle: 'medium', timeZone: 'UTC' })}
+                      {formatBusinessDate(cust.firstPurchaseAt)}
                     </td>
                   </tr>
                 ))}

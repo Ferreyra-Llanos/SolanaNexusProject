@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ApiError, handleApiError, parseJsonBody } from '@/lib/api';
+import { checkPersistentRateLimit } from '@/lib/rate-limit';
 import {
   createSolanaPayUrl,
   fromMicroUnits,
@@ -11,10 +12,13 @@ import {
   toMicroUnits,
 } from '@/lib/solana';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { clientIp } from '@/lib/ai-privacy';
 import type { CheckoutRequest, CheckoutResponse } from '@/types/api';
-import type { OrderItem } from '@/types/database';
+import type { Json, OrderItem } from '@/types/database';
 
 const MAX_QUANTITY_PER_ITEM = 100;
+const CHECKOUT_RATE_LIMIT = { bucket: 'checkout', limit: 30, windowMs: 10 * 60 * 1000 } as const;
+const ORDER_EXPIRY_SECONDS = 30 * 60;
 
 const checkoutSchema = z.object({
   storeId: z.uuid(),
@@ -37,8 +41,21 @@ const checkoutSchema = z.object({
  */
 export async function POST(request: Request) {
   try {
+    let limit;
+    try {
+      limit = await checkPersistentRateLimit(clientIp(request), CHECKOUT_RATE_LIMIT);
+    } catch (error) {
+      console.error('[checkout] rate limit unavailable', error);
+      throw new ApiError(503, 'RATE_LIMIT_UNAVAILABLE', 'El checkout no está disponible temporalmente. Intenta de nuevo.');
+    }
+    if (!limit.ok) {
+      throw new ApiError(429, 'RATE_LIMITED', `Demasiados intentos. Prueba de nuevo en ${limit.retryAfterSec} s.`);
+    }
+
     const { storeId, items } = await parseJsonBody(request, checkoutSchema);
     const supabase = createAdminClient();
+    const { error: expiryError } = await supabase.rpc('expire_pending_orders', { p_order_id: null });
+    if (expiryError) throw expiryError;
 
     // Unificar líneas repetidas del mismo producto.
     const quantities = new Map<string, number>();
@@ -102,17 +119,32 @@ export async function POST(request: Request) {
       items: orderItems,
     });
 
-    const { error: insertError } = await supabase.from('orders').insert({
-      id: orderId,
-      store_id: storeId,
-      items: orderItems,
-      total_usdc: Number(totalUsdc),
-      status: 'PENDING',
-      reference_key: referenceKey,
-      recipient_address: recipientAddress,
-      order_hash: orderHash,
-    });
-    if (insertError) throw insertError;
+    const { data: order, error: createError } = await supabase
+      .rpc('create_checkout_order', {
+        p_order_id: orderId,
+        p_store_id: storeId,
+        p_items: orderItems as unknown as Json,
+        p_total_usdc: Number(totalUsdc),
+        p_reference_key: referenceKey,
+        p_recipient_address: recipientAddress,
+        p_order_hash: orderHash,
+        p_expires_in_seconds: ORDER_EXPIRY_SECONDS,
+      })
+      .single();
+    if (createError) {
+      if (createError.message.includes('OUT_OF_STOCK')) {
+        throw new ApiError(409, 'OUT_OF_STOCK', 'El stock cambió mientras preparábamos el pago. Actualiza el carrito.');
+      }
+      if (createError.message.includes('PRODUCT_CHANGED')) {
+        throw new ApiError(409, 'PRODUCT_CHANGED', 'El precio cambió mientras preparábamos el pago. Actualiza el carrito.');
+      }
+      if (createError.message.includes('STORE_WALLET_CHANGED')) {
+        throw new ApiError(409, 'STORE_WALLET_CHANGED', 'La billetera de la tienda cambió. Actualiza el carrito.');
+      }
+      throw createError;
+    }
+    if (!order) throw new Error('create_checkout_order no devolvió la orden');
+    if (!order.expires_at) throw new Error('create_checkout_order no guardó la expiración');
 
     const solanaPayUrl = createSolanaPayUrl({
       recipient: recipientAddress,
@@ -130,6 +162,7 @@ export async function POST(request: Request) {
       totalUsdc,
       currency: getPaymentCurrency(),
       solanaPayUrl,
+      expiresAt: order.expires_at,
     };
     return Response.json(body, { status: 201 });
   } catch (error) {

@@ -22,7 +22,7 @@ Muchas pymes venden por redes sociales y cobran en efectivo o por transferencia.
 - Descripción del negocio de hasta 180 caracteres, visible en las tarjetas del directorio.
 - Carga de portadas y fotos de producto desde el dispositivo, guardadas en Supabase Storage.
 - Alta, edición y eliminación de productos, con precio, stock y foto cargada a la tienda.
-- Panel de ventas con filtros de 7, 30 y 90 días, ingresos, cantidad de órdenes, ticket promedio, conversión del checkout y comparación con el período anterior.
+- Panel de ventas con filtros de 7, 30 y 90 días, ingresos, cantidad de órdenes, ticket promedio, conversión del checkout, comparación entre períodos e informe CSV verificable con hash y firma de cada venta.
 - Gráficos por día y hora, productos destacados, clientes recurrentes y alertas de inventario.
 - Nex en el panel: consulta métricas y productos mediante herramientas conectadas a datos de la tienda autenticada.
 
@@ -68,7 +68,7 @@ La aplicación usa Route Handlers para checkout, verificación, Nex y compras. L
 | `/login` | Registro e inicio de sesión |
 | `/onboarding` | Creación de la tienda del comercio |
 | `/productos` | Gestión de productos y wallet de cobro |
-| `/ventas` | Métricas, clientes y órdenes |
+| `/ventas` | Métricas, clientes, órdenes y descarga CSV verificable |
 | `/asistente` | Nex para el comercio |
 | `/tiendas` | Directorio público |
 | `/tienda/[slug]` | Catálogo y checkout público |
@@ -83,7 +83,7 @@ La aplicación usa Route Handlers para checkout, verificación, Nex y compras. L
 
 ## Datos y privacidad
 
-El esquema vive en [`supabase/schema.sql`](supabase/schema.sql) y actualmente está en **versión 8**. Define `stores`, `products` y `orders`, sus índices, restricciones, políticas RLS y la función atómica que marca una orden como pagada. Las tiendas incluyen una descripción opcional de hasta 180 caracteres. También crea el bucket público `vertice-store-media`: cualquier visitante puede ver imágenes, mientras que la carga y el borrado se limitan al dueño y a las carpetas de su tienda. Desde `/productos` se pueden subir portadas y fotos de producto JPG, PNG o WebP de hasta 5 MB. Las órdenes conservan un snapshot de los productos y precios al momento del checkout.
+El esquema vive en [`supabase/schema.sql`](supabase/schema.sql) y actualmente está en **versión 9**. Define `stores`, `products` y `orders`, sus índices, restricciones, políticas RLS y funciones transaccionales de checkout, expiración y confirmación de pago. El checkout reserva el stock al crear la orden; las reservas vencen a los 30 minutos y se liberan al verificar el pedido o al iniciar otro checkout. Un pago confirmado tarde todavía se registra. Las tiendas incluyen una descripción opcional de hasta 180 caracteres. También crea el bucket público `vertice-store-media`: cualquier visitante puede ver imágenes, mientras que la carga y el borrado se limitan al dueño y a las carpetas de su tienda. Desde `/productos` se pueden subir portadas y fotos de producto JPG, PNG o WebP de hasta 5 MB. Las órdenes conservan un snapshot de los productos y precios al momento del checkout.
 
 Las estadísticas de clientes usan `HMAC(CUSTOMER_REF_SECRET, tienda + wallet)`. La wallet no se guarda y la misma persona obtiene una huella distinta en cada tienda. Nex recibe métricas agregadas o información pública del catálogo; no necesita wallets, emails ni identificadores internos. Los mensajes se limitan y se redactan para ocultar datos sensibles antes de llamar al proveedor de IA.
 
@@ -135,7 +135,7 @@ La limitación actual de consultas de IA se guarda en memoria del proceso. Para 
    - `RECEIPTS_PROGRAM_ID` y `RECEIPTS_AUTHORITY_SECRET` para los recibos Anchor. La clave de autoridad solo se usa en el servidor.
    - `AI_PROVIDER` (`groq`, `google` u `openai`), la clave correspondiente y, opcionalmente, `AI_MODEL`.
 
-4. En Supabase, abre **SQL Editor** y ejecuta completo `supabase/schema.sql`. El script es re-ejecutable y no borra los datos existentes. Después de actualizar el código que cambie el esquema, vuelve a ejecutarlo en cada proyecto Supabase.
+4. En Supabase, abre **SQL Editor** y aplica el esquema: para una base nueva o una versión anterior a v8, ejecuta completo `supabase/schema.sql`; si la base ya está en v8, puedes ejecutar `supabase/migrations/20261128_v9_checkout_stock_and_rate_limits.sql`. Ambos scripts son re-ejecutables y conservan los datos existentes. Después de actualizar el código que cambie el esquema, aplica la migración correspondiente en cada proyecto Supabase.
 
 5. En **Authentication → URL Configuration**, configura `http://localhost:3000` como Site URL y agrega `http://localhost:3000/auth/callback` a Redirect URLs. Para desarrollo local se puede desactivar la confirmación de email.
 
@@ -190,15 +190,14 @@ Las pruebas unitarias cubren importes, hash, construcción de pagos, recibos, m�
 
 ## Límites conocidos y próximos pasos
 
-- El checkout comprueba el stock, pero todavía no lo reserva; compras simultáneas pueden exceder la última unidad.
-- Las órdenes pendientes no expiran automáticamente. La expiración debe contemplar pagos que lleguen tarde.
+- El checkout reserva el stock en la base de forma atómica. Las órdenes pendientes liberan su reserva después de 30 minutos cuando se ejecuta la limpieza desde `/api/verify` o desde un nuevo checkout; un cron periódico todavía requiere configurar el hosting.
 - La conversión de SOL a precio de USDC no está implementada: si `NEXT_PUBLIC_USDC_MINT` queda vacío, el monto numérico se cobra en SOL.
-- El directorio carga como máximo 500 tiendas y la búsqueda actual es por nombre en el navegador.
-- `/ventas` muestra las últimas 100 órdenes y no tiene filtros ni paginación de historial.
+- El directorio busca por nombre o slug en servidor y pagina 24 tiendas por página. Los filtros de categorías siguen pendientes de definir.
+- `/ventas` pagina el historial en bloques de 25 órdenes y permite descargar hasta 20.000 ventas pagadas del período como CSV con su hash, firma y enlaces de auditoría.
 - Las métricas de fecha y algunas vistas usan UTC; otras gráficas se ajustan a la zona horaria del navegador.
-- El límite público de `/api/checkout` está pendiente; el límite de Nex en memoria no es compartido entre instancias.
-- Si el comprador cierra el modal antes de la confirmación, puede perder la vista del comprobante aunque la orden se confirme.
-- No hay pruebas automatizadas de las rutas de checkout y verificación; la integración Devnet y las compras manuales cubren parte de ese flujo.
+- Nex, `/api/checkout` y `/api/mis-compras` usan límites persistentes en Supabase; el esquema v9 debe aplicarse para activarlos.
+- Si el comprador cierra el modal, puede retomar el pago desde `/pedido/<id>` mientras la reserva siga vigente.
+- Las rutas `/api/checkout` y `/api/verify` tienen pruebas unitarias de validación, límite persistente y expiración; el checkout contra una base real se cubre con el flujo Devnet.
 - El dashboard todavía requiere una pasada completa de pruebas con una cuenta Supabase real y Nex requiere validación con una clave de proveedor real.
 
 El registro priorizado, incluyendo tareas completadas y pasos de validación, está en [`PENDIENTES.md`](PENDIENTES.md). La documentación preparada para la entrega del hackathon está en [`docs/entrega-hackathon.md`](docs/entrega-hackathon.md).

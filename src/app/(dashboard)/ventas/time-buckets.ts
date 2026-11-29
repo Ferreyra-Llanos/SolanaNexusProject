@@ -1,24 +1,20 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { BUSINESS_TIME_ZONE } from '@/lib/business-time';
 
 /**
- * Agrupación de fechas por día/semana en la zona horaria del navegador,
+ * Agrupación de fechas por día/semana en la zona horaria del negocio,
  * compartida por los gráficos de /ventas.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Zona horaria del navegador. En el servidor (y durante la hidratación) se usa
- * UTC; luego React cambia a la del navegador sin error de hidratación.
+ * Zona horaria del negocio: la misma en servidor y navegador, así los gráficos
+ * coinciden con el historial, el comprobante y las métricas de Nex.
  */
 export function useTimeZone() {
-  return useSyncExternalStore(
-    () => () => {},
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-    () => 'UTC',
-  );
+  return BUSINESS_TIME_ZONE;
 }
 
 export interface LocalParts {

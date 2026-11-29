@@ -12,6 +12,7 @@ export interface CheckoutResponse {
   totalUsdc: string;
   currency: 'USDC' | 'SOL';
   solanaPayUrl: string;
+  expiresAt: string;
 }
 
 export type VerifyResponse =

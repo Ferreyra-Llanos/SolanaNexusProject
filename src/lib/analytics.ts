@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { AppSupabaseClient } from '@/lib/auth';
+import { startOfBusinessDay } from '@/lib/business-time';
 import { customerAlias } from '@/lib/customer-alias';
 import { fromMicroUnits, toMicroUnits } from '@/lib/solana';
 import type { OrderItem } from '@/types/database';
@@ -22,11 +23,11 @@ export const PERIOD_LABELS: Record<Period, string> = {
   all: 'desde el inicio',
 };
 
-/** Inicio del período en ISO (UTC). `today` = desde las 00:00 UTC. */
+/** Inicio del período en ISO. `today` = desde las 00:00 en la zona horaria del negocio. */
 function periodStart(period: Period, now = new Date()): string | null {
   if (period === 'all') return null;
   if (period === 'today') {
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+    return startOfBusinessDay(now).toISOString();
   }
   const days = Number.parseInt(period, 10);
   return new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -188,7 +189,7 @@ export interface SalesDashboard {
   previousSince: string;
   current: PeriodKpis;
   previous: PeriodKpis;
-  /** Ventas pagadas del período, para agrupar por día/hora en la zona horaria del navegador. */
+  /** Ventas pagadas del período, para agrupar por día/hora en la zona horaria del negocio. */
   sales: { paidAt: string; totalUsdc: string }[];
   /** Todos los productos vendidos en el período, de mayor a menor ingreso. */
   productRevenue: { productId: string; name: string; unitsSold: number; revenueUsdc: string; share: number }[];

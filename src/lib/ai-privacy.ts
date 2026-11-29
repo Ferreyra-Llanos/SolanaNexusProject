@@ -80,6 +80,7 @@ export function checkRateLimit(
 
 /** IP del cliente según los encabezados del proxy (o "unknown" en local). */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || request.headers.get('x-real-ip') || 'unknown';
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+  return realIp || forwarded || 'unknown';
 }

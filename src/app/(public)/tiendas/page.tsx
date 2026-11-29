@@ -14,9 +14,19 @@ export const metadata: Metadata = {
   description: 'Descubre emprendimientos y pymes que cobran con Solana Pay.',
 };
 
-const MAX_STORES = 500;
+const STORES_PER_PAGE = 24;
 
-export default function TiendasPage() {
+function parsePage(value: string | string[] | undefined) {
+  const page = Number(Array.isArray(value) ? value[0] : value);
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
+function cleanSearch(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] ?? '' : value ?? '';
+  return raw.replace(/[%,_*()\\"':.]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+export default function TiendasPage(props: PageProps<'/tiendas'>) {
   return (
     <div className="min-h-screen overflow-hidden bg-[#fffdfb] text-[#211541]">
       <header className="bg-[#24105b] text-white">
@@ -24,7 +34,9 @@ export default function TiendasPage() {
           <Link href="/tiendas" className="text-3xl font-black tracking-tight text-[#ff8a16] sm:text-5xl">
             VERTICE
           </Link>
-          <StoreSearchInput />
+                <Suspense fallback={<div className="h-10 min-w-56 flex-1 animate-pulse rounded-full bg-white/80 sm:max-w-md" />}>
+                  <DirectorySearch searchParams={props.searchParams} />
+                </Suspense>
           <nav aria-label="Navegación principal" className="flex items-center gap-4 text-sm font-medium sm:gap-6">
             <Link href="/mis-pedidos" className="inline-flex items-center gap-2 hover:text-[#ffb45e]">
               <ReceiptText className="size-4" aria-hidden /> <span className="hidden sm:inline">Mis pedidos</span>
@@ -99,7 +111,7 @@ export default function TiendasPage() {
               </div>
             </div>
             <Suspense fallback={<DirectorySkeleton />}>
-              <DirectoryContent />
+              <DirectoryContent searchParams={props.searchParams} />
             </Suspense>
           </div>
         </section>
@@ -126,6 +138,12 @@ export default function TiendasPage() {
   );
 }
 
+async function DirectorySearch({ searchParams }: { searchParams: PageProps<'/tiendas'>['searchParams'] }) {
+  const params = await searchParams;
+  const initialQuery = cleanSearch(params.q);
+  return <StoreSearchInput key={initialQuery} initialQuery={initialQuery} />;
+}
+
 function Benefit({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
     <article className="rounded-[1.7rem] bg-[#24105b] px-6 py-5 text-white shadow-lg shadow-[#24105b]/10">
@@ -136,16 +154,31 @@ function Benefit({ icon, title, text }: { icon: ReactNode; title: string; text: 
   );
 }
 
-async function DirectoryContent() {
+async function DirectoryContent({ searchParams }: { searchParams: PageProps<'/tiendas'>['searchParams'] }) {
+  const params = await searchParams;
+  const query = cleanSearch(params.q);
+  const requestedPage = parsePage(params.page);
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('stores')
-    .select('name, slug, description, wallet_address, cover_image_url, products(count)')
-    .order('created_at', { ascending: false })
-    .limit(MAX_STORES);
-  if (error) throw error;
+  const fetchPage = (page: number) => {
+    let request = supabase
+      .from('stores')
+      .select('name, slug, description, wallet_address, cover_image_url, products(count)', { count: 'exact' })
+      .order('created_at', { ascending: false });
+    if (query.length >= 2) request = request.or(`name.ilike.%${query}%,slug.ilike.%${query}%`);
+    return request.range((page - 1) * STORES_PER_PAGE, page * STORES_PER_PAGE - 1);
+  };
 
-  const stores: DirectoryStore[] = data.map((s) => ({
+  let result = await fetchPage(requestedPage);
+  if (result.error) throw result.error;
+  const total = result.count ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / STORES_PER_PAGE));
+  const page = Math.min(requestedPage, pageCount);
+  if (page !== requestedPage) {
+    result = await fetchPage(page);
+    if (result.error) throw result.error;
+  }
+
+  const stores: DirectoryStore[] = result.data.map((s) => ({
     name: s.name,
     slug: s.slug,
     description: s.description,
@@ -154,7 +187,7 @@ async function DirectoryContent() {
     productCount: s.products[0]?.count ?? 0,
   }));
 
-  return <StoreDirectory stores={stores} />;
+  return <StoreDirectory key={query} stores={stores} total={total} page={page} pageCount={pageCount} query={query} />;
 }
 
 function DirectorySkeleton() {

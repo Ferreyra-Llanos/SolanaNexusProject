@@ -128,9 +128,10 @@ export async function POST(request: Request) {
       scheduleReceipt(order); // por si el registro anterior falló
       return Response.json(paidResponse(order));
     }
-    if (order.status === 'FAILED') {
-      return Response.json({ status: 'FAILED', orderId, orderHash: order.order_hash } satisfies VerifyResponse);
-    }
+    // Expira la reserva al vencer, pero igual consultamos la cadena: un pago real
+    // que llegó tarde debe quedar registrado aunque la orden ya esté FAILED.
+    const { error: expiryError } = await supabase.rpc('expire_pending_orders', { p_order_id: orderId });
+    if (expiryError) throw expiryError;
 
     let result;
     try {
@@ -152,8 +153,9 @@ export async function POST(request: Request) {
     if (result.status !== 'CONFIRMED') {
       if (result.status === 'INVALID') console.warn(`[verify] orden ${orderId}: ${result.reason}`);
       const unlinked = await checkUnlinkedPayment(order);
+      const expired = order.expires_at !== null && Date.parse(order.expires_at) <= Date.now();
       return Response.json({
-        status: 'PENDING',
+        status: expired ? 'FAILED' : 'PENDING',
         orderId,
         orderHash: order.order_hash,
         ...(unlinked ? { unlinkedPayment: { explorerUrl: explorerTxUrl(unlinked) } } : {}),

@@ -1,11 +1,13 @@
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { DASHBOARD_RANGES, getCustomerMetrics, getSalesDashboard, type DashboardRange } from '@/lib/analytics';
 import { requireStore } from '@/lib/auth';
+import { formatBusinessDateTime } from '@/lib/business-time';
 import { customerAlias } from '@/lib/customer-alias';
+import { expireStalePendingOrders } from '@/lib/order-expiry';
 import { explorerAddressUrl, explorerTxUrl, formatUsdc, getPaymentCurrency } from '@/lib/solana';
 import type { OrderStatus } from '@/types/database';
 
@@ -16,7 +18,7 @@ import { SalesTimeCharts } from './sales-time-charts';
 
 export const metadata: Metadata = { title: 'Ventas · VERTICE' };
 
-const MAX_ORDERS = 100;
+const ORDERS_PER_PAGE = 25;
 const DEFAULT_RANGE: DashboardRange = 30;
 
 const STATUS_STYLES: Record<OrderStatus, { label: string; className: string }> = {
@@ -28,6 +30,11 @@ const STATUS_STYLES: Record<OrderStatus, { label: string; className: string }> =
 function parseRange(value: string | string[] | undefined): DashboardRange {
   const n = Number(Array.isArray(value) ? value[0] : value);
   return (DASHBOARD_RANGES as readonly number[]).includes(n) ? (n as DashboardRange) : DEFAULT_RANGE;
+}
+
+function parsePage(value: string | string[] | undefined): number {
+  const page = Number(Array.isArray(value) ? value[0] : value);
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
 }
 
 export default function VentasPage(props: PageProps<'/ventas'>) {
@@ -72,27 +79,47 @@ function RangeFilter({ active }: { active: DashboardRange }) {
 }
 
 async function VentasContent({ searchParams }: { searchParams: PageProps<'/ventas'>['searchParams'] }) {
-  const range = parseRange((await searchParams).dias);
+  const params = await searchParams;
+  const range = parseRange(params.dias);
+  const requestedPage = parsePage(params.page);
   const { supabase, store } = await requireStore();
+  await expireStalePendingOrders();
   const currency = getPaymentCurrency();
 
-  const [dashboard, customers, ordersResult] = await Promise.all([
+  const [dashboard, customers, orderCountResult] = await Promise.all([
     getSalesDashboard(supabase, store.id, range),
     getCustomerMetrics(supabase, store.id, range),
     supabase
       .from('orders')
-      .select('*')
-      .eq('store_id', store.id)
-      .order('created_at', { ascending: false })
-      .limit(MAX_ORDERS),
+      .select('id', { count: 'exact', head: true })
+      .eq('store_id', store.id),
   ]);
+  if (orderCountResult.error) throw orderCountResult.error;
+  const totalOrders = orderCountResult.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalOrders / ORDERS_PER_PAGE));
+  const page = Math.min(requestedPage, totalPages);
+  const ordersResult = await supabase
+    .from('orders')
+    .select('*')
+    .eq('store_id', store.id)
+    .order('created_at', { ascending: false })
+    .range((page - 1) * ORDERS_PER_PAGE, page * ORDERS_PER_PAGE - 1);
   if (ordersResult.error) throw ordersResult.error;
   const orders = ordersResult.data;
 
   return (
     <>
       {/* Un solo filtro, arriba: afecta a todos los indicadores y gráficos. */}
-      <RangeFilter active={range} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <RangeFilter active={range} />
+        <a
+          href={`/api/ventas/export?dias=${range}`}
+          className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+        >
+          <Download className="size-4" aria-hidden />
+          Descargar CSV verificable
+        </a>
+      </div>
 
       <KpiRow dashboard={dashboard} currency={currency} />
       <SalesTimeCharts sales={dashboard.sales} days={dashboard.days} until={dashboard.until} currency={currency} />
@@ -129,7 +156,7 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
                         {status.label}
                       </span>
                       <time dateTime={date.toISOString()} className="text-sm text-zinc-500">
-                        {date.toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC
+                        {formatBusinessDateTime(date)}
                       </time>
                     </div>
                     <p className="font-semibold tabular-nums">
@@ -177,8 +204,20 @@ async function VentasContent({ searchParams }: { searchParams: PageProps<'/venta
             })}
           </ul>
         )}
-        {orders.length === MAX_ORDERS && (
-          <p className="text-center text-sm text-zinc-500">Mostrando las últimas {MAX_ORDERS} órdenes.</p>
+        {totalPages > 1 && (
+          <nav aria-label="Páginas del historial de ventas" className="flex items-center justify-center gap-3">
+            {page > 1 ? (
+              <Link href={`/ventas?dias=${range}&page=${page - 1}`} className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                Anterior
+              </Link>
+            ) : <span className="rounded-full border border-zinc-200 px-4 py-2 text-sm text-zinc-400 dark:border-zinc-800">Anterior</span>}
+            <span className="text-sm text-zinc-500">Página {page} de {totalPages} · {totalOrders} órdenes</span>
+            {page < totalPages ? (
+              <Link href={`/ventas?dias=${range}&page=${page + 1}`} className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                Siguiente
+              </Link>
+            ) : <span className="rounded-full border border-zinc-200 px-4 py-2 text-sm text-zinc-400 dark:border-zinc-800">Siguiente</span>}
+          </nav>
         )}
       </section>
     </>

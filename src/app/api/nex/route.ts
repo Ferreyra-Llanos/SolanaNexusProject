@@ -13,7 +13,8 @@ import { z } from 'zod';
 
 import { jsonError } from '@/lib/api';
 import { FAST_REASONING, getChatModel } from '@/lib/ai';
-import { checkRateLimit, clientIp, redactSensitive, sanitizeChatMessages } from '@/lib/ai-privacy';
+import { clientIp, redactSensitive, sanitizeChatMessages } from '@/lib/ai-privacy';
+import { checkPersistentRateLimit } from '@/lib/rate-limit';
 import {
   getPublicStoreCatalog,
   getPublicStoreName,
@@ -26,7 +27,7 @@ import { getPaymentCurrency } from '@/lib/solana';
 export const maxDuration = 60;
 
 /** Límite para visitantes anónimos: por IP, más estricto que el del panel. */
-const PUBLIC_RATE_LIMIT = { bucket: 'public', limit: 60, windowMs: 10 * 60 * 1000 };
+const PUBLIC_RATE_LIMIT = { bucket: 'public', limit: 60, windowMs: 10 * 60 * 1000 } as const;
 
 /** Tope técnico de pasos solo para no quedar en un bucle; Nex puede buscar varias veces. */
 const MAX_STEPS = 10;
@@ -71,7 +72,13 @@ const bodySchema = z.object({
 
 /** POST /api/nex — Nex para clientes (público, sin sesión, solo datos públicos). */
 export async function POST(request: Request) {
-  const limit = checkRateLimit(clientIp(request), PUBLIC_RATE_LIMIT);
+  let limit;
+  try {
+    limit = await checkPersistentRateLimit(clientIp(request), PUBLIC_RATE_LIMIT);
+  } catch (error) {
+    console.error('[nex] rate limit unavailable', error);
+    return jsonError(503, 'RATE_LIMIT_UNAVAILABLE', 'Nex está temporalmente fuera de servicio. Intenta de nuevo.');
+  }
   if (!limit.ok) {
     return jsonError(429, 'RATE_LIMITED', `Hiciste muchas preguntas seguidas. Prueba de nuevo en ${limit.retryAfterSec} s.`);
   }

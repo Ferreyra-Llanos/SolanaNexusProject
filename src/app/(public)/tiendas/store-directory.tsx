@@ -32,8 +32,20 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'products', label: 'Con productos' },
 ];
 
-export function StoreDirectory({ stores }: { stores: DirectoryStore[] }) {
-  const [query, setQuery] = useState('');
+export function StoreDirectory({
+  stores,
+  total,
+  page,
+  pageCount,
+  query: initialQuery,
+}: {
+  stores: DirectoryStore[];
+  total: number;
+  page: number;
+  pageCount: number;
+  query: string;
+}) {
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<Filter>('all');
   useEffect(() => {
     const handleSearch = (event: Event) => {
@@ -55,11 +67,12 @@ export function StoreDirectory({ stores }: { stores: DirectoryStore[] }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 rounded-[1.7rem] bg-[#24105b] p-4 text-white shadow-xl shadow-[#24105b]/10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="relative w-full sm:max-w-md">
+        <form action="/tiendas" method="get" role="search" className="relative w-full sm:max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#51456e]" aria-hidden />
           <label htmlFor="store-search" className="sr-only">Buscar tiendas</label>
           <input
             id="store-search"
+            name="q"
             type="search"
             value={query}
             onChange={(event) => {
@@ -69,9 +82,9 @@ export function StoreDirectory({ stores }: { stores: DirectoryStore[] }) {
             placeholder="Busca por nombre de tienda..."
             className="w-full rounded-full border border-white/70 bg-white py-3 pr-4 pl-11 text-sm text-[#211541] outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-[#ff9a2f]"
           />
-        </div>
+        </form>
         <p className="text-sm text-white/75" aria-live="polite">
-          <span className="font-bold text-white">{filtered.length}</span> {filtered.length === 1 ? 'tienda' : 'tiendas'} para descubrir
+          <span className="font-bold text-white">{filtered.length}</span> en esta página · {total} {total === 1 ? 'tienda' : 'tiendas'} en total
         </p>
       </div>
 
@@ -146,6 +159,24 @@ export function StoreDirectory({ stores }: { stores: DirectoryStore[] }) {
           ))}
         </ul>
       )}
+
+      {pageCount > 1 && (
+        <nav aria-label="Páginas de tiendas" className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          {page > 1 ? (
+            <Link href={pageHref(page - 1, query)} className="rounded-full border border-[#24105b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#38265e] hover:bg-[#fff8ef]">Anterior</Link>
+          ) : <span className="rounded-full border border-[#24105b]/10 px-4 py-2 text-sm text-zinc-400">Anterior</span>}
+          <span className="text-sm text-zinc-600">Página {page} de {pageCount}</span>
+          {page < pageCount ? (
+            <Link href={pageHref(page + 1, query)} className="rounded-full border border-[#24105b]/20 bg-white px-4 py-2 text-sm font-semibold text-[#38265e] hover:bg-[#fff8ef]">Siguiente</Link>
+          ) : <span className="rounded-full border border-[#24105b]/10 px-4 py-2 text-sm text-zinc-400">Siguiente</span>}
+        </nav>
+      )}
     </div>
   );
+}
+
+function pageHref(page: number, query: string) {
+  const params = new URLSearchParams({ page: String(page) });
+  if (query.trim()) params.set('q', query.trim());
+  return `/tiendas?${params.toString()}`;
 }

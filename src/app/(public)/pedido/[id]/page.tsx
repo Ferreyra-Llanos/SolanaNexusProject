@@ -5,11 +5,14 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { z } from 'zod';
 
-import { explorerTxUrl, formatUsdc, fromMicroUnits, getPaymentCurrency, toMicroUnits } from '@/lib/solana';
+import { formatBusinessDateTime } from '@/lib/business-time';
+import { createSolanaPayUrl, explorerTxUrl, formatUsdc, fromMicroUnits, getPaymentCurrency, toMicroUnits } from '@/lib/solana';
+import { expireStalePendingOrders } from '@/lib/order-expiry';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 import { OrderActions } from './order-actions';
 import { OrderVerify } from './order-verify';
+import { PendingOrderPayment } from './pending-order-payment';
 import { BrandHeader } from '../../brand-header';
 
 /**
@@ -39,13 +42,14 @@ export default function OrderPage(props: PageProps<'/pedido/[id]'>) {
 async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['params'] }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
+  await expireStalePendingOrders(id);
 
   // Service role: el comprador no tiene sesión. Se eligen las columnas a mano
   // para no exponer customer_ref ni datos internos.
   const { data: order, error } = await createAdminClient()
     .from('orders')
     .select(
-      'id, store_id, items, total_usdc, status, reference_key, recipient_address, order_hash, tx_signature, created_at, paid_at, stores(name, slug)',
+      'id, store_id, items, total_usdc, status, reference_key, recipient_address, order_hash, tx_signature, expires_at, created_at, paid_at, stores(name, slug)',
     )
     .eq('id', id)
     .maybeSingle();
@@ -69,7 +73,7 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
               {store?.name ?? 'Tienda'}
             </h1>
             <p className="mt-1 text-sm text-zinc-500">
-              {date.toLocaleString('es', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC
+              {formatBusinessDateTime(date, 'long')}
             </p>
           </div>
           {paid ? (
@@ -144,12 +148,34 @@ async function OrderContent({ params }: { params: PageProps<'/pedido/[id]'>['par
         </dl>
 
         {!paid && store && (
-          <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400 print:hidden">
-            Este pedido todavía no tiene un pago confirmado.{' '}
-            <Link href={`/tienda/${store.slug}`} className="text-violet-600 hover:underline">
-              Volver a {store.name}
-            </Link>
-          </p>
+          <>
+            <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400 print:hidden">
+              Este pedido todavía no tiene un pago confirmado.{' '}
+              <Link href={`/tienda/${store.slug}`} className="text-violet-600 hover:underline">
+                Volver a {store.name}
+              </Link>
+            </p>
+            <PendingOrderPayment
+              storeName={store.name}
+              expiresAt={order.expires_at ?? new Date(new Date(order.created_at).getTime() + 30 * 60 * 1000).toISOString()}
+              checkout={{
+                orderId: order.id,
+                orderHash: order.order_hash,
+                referenceKey: order.reference_key,
+                totalUsdc: total,
+                currency,
+                solanaPayUrl: createSolanaPayUrl({
+                  recipient: order.recipient_address,
+                  amount: total,
+                  reference: order.reference_key,
+                  memo: order.order_hash,
+                  label: store.name,
+                  message: `Orden ${order.id.slice(0, 8)}`,
+                }),
+                expiresAt: order.expires_at ?? new Date(new Date(order.created_at).getTime() + 30 * 60 * 1000).toISOString(),
+              }}
+            />
+          </>
         )}
 
         <div className="mt-6">

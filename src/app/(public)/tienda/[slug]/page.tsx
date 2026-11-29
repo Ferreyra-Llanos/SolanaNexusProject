@@ -8,7 +8,10 @@ import { createClient } from '@/lib/supabase/server';
 import { NexWidget } from '../../nex-widget';
 import { StoreFront } from './store-front';
 
-/** Tienda + productos. `cache` evita consultar dos veces (metadata + página). */
+// Necesitamos validar el slug antes de iniciar el streaming para emitir un 404 real.
+export const instant = false;
+
+/** Tienda. `cache` evita consultar dos veces (metadata + página). */
 const getStoreBySlug = cache(async (slug: string) => {
   const supabase = await createClient();
 
@@ -20,14 +23,18 @@ const getStoreBySlug = cache(async (slug: string) => {
   if (error) throw error;
   if (!store) return null;
 
-  const { data: products, error: productsError } = await supabase
+  return store;
+});
+
+const getProductsByStoreId = cache(async (storeId: string) => {
+  const supabase = await createClient();
+  const { data: products, error } = await supabase
     .from('products')
     .select('id, name, description, price_usdc, stock, image_url')
-    .eq('store_id', store.id)
+    .eq('store_id', storeId)
     .order('created_at', { ascending: true });
-  if (productsError) throw productsError;
-
-  return { store, products };
+  if (error) throw error;
+  return products;
 });
 
 export async function generateMetadata(props: PageProps<'/tienda/[slug]'>): Promise<Metadata> {
@@ -35,43 +42,44 @@ export async function generateMetadata(props: PageProps<'/tienda/[slug]'>): Prom
   const data = await getStoreBySlug(slug);
   if (!data) return { title: 'Tienda no encontrada · VERTICE' };
   return {
-    title: `${data.store.name} · VERTICE`,
-    description: `Catálogo de ${data.store.name}. Pagos con Solana Pay verificables on-chain.`,
+    title: `${data.name} · VERTICE`,
+    description: `Catálogo de ${data.name}. Pagos con Solana Pay verificables on-chain.`,
   };
 }
 
 /**
- * Con `cacheComponents` (Next 16) la página no hace await: el slug y los datos
- * (stock en tiempo real, sin caché) se resuelven dentro del <Suspense>, así el
- * esqueleto se sirve al instante y el catálogo llega en streaming.
+ * Se resuelve la tienda antes de abrir el límite de streaming para que una tienda
+ * inexistente devuelva HTTP 404. El catálogo sigue cargando dentro de Suspense.
  */
-export default function StorePage(props: PageProps<'/tienda/[slug]'>) {
+export default async function StorePage(props: PageProps<'/tienda/[slug]'>) {
+  const { slug } = await props.params;
+  const store = await getStoreBySlug(slug);
+  if (!store) notFound();
+
   return (
     <Suspense fallback={<StoreSkeleton />}>
-      <StoreContent params={props.params} />
+      <StoreContent store={store} />
     </Suspense>
   );
 }
 
-async function StoreContent({ params }: { params: PageProps<'/tienda/[slug]'>['params'] }) {
-  const { slug } = await params;
-  const data = await getStoreBySlug(slug);
-  if (!data) notFound();
+async function StoreContent({ store }: { store: NonNullable<Awaited<ReturnType<typeof getStoreBySlug>>> }) {
+  const products = await getProductsByStoreId(store.id);
 
   return (
     <>
       <StoreFront
         store={{
-          id: data.store.id,
-          name: data.store.name,
-          slug: data.store.slug,
-          coverImageUrl: data.store.cover_image_url,
-          acceptsPayments: Boolean(data.store.wallet_address),
+          id: store.id,
+          name: store.name,
+          slug: store.slug,
+          coverImageUrl: store.cover_image_url,
+          acceptsPayments: Boolean(store.wallet_address),
         }}
-        products={data.products}
+        products={products}
         currency={getPaymentCurrency()}
       />
-      <NexWidget storeSlug={data.store.slug} storeName={data.store.name} />
+      <NexWidget storeSlug={store.slug} storeName={store.name} />
     </>
   );
 }

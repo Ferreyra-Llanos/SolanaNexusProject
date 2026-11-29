@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { checkRateLimit, clientIp } from '@/lib/ai-privacy';
+import { clientIp } from '@/lib/ai-privacy';
 import { handleApiError, jsonError, parseJsonBody } from '@/lib/api';
 import { isCustomerRefConfigured } from '@/lib/customer-ref';
+import { checkPersistentRateLimit } from '@/lib/rate-limit';
 import { getPurchasesForWallet, verifyPurchasesSignature, type Purchase } from '@/lib/purchases';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -13,7 +14,7 @@ const bodySchema = z.object({
 });
 
 /** Cada búsqueda calcula una huella por tienda: se limita por IP. */
-const RATE_LIMIT = { bucket: 'purchases', limit: 20, windowMs: 10 * 60 * 1000 };
+const RATE_LIMIT = { bucket: 'purchases', limit: 20, windowMs: 10 * 60 * 1000 } as const;
 
 export interface PurchasesResponse {
   purchases: Purchase[];
@@ -26,7 +27,13 @@ export interface PurchasesResponse {
  */
 export async function POST(request: Request) {
   try {
-    const limit = checkRateLimit(clientIp(request), RATE_LIMIT);
+    let limit;
+    try {
+      limit = await checkPersistentRateLimit(clientIp(request), RATE_LIMIT);
+    } catch (error) {
+      console.error('[mis-compras] rate limit unavailable', error);
+      return jsonError(503, 'RATE_LIMIT_UNAVAILABLE', 'Esta función está temporalmente fuera de servicio. Intenta de nuevo.');
+    }
     if (!limit.ok) {
       return jsonError(429, 'RATE_LIMITED', `Demasiadas consultas seguidas. Prueba de nuevo en ${limit.retryAfterSec} s.`);
     }

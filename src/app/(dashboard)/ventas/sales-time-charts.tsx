@@ -100,7 +100,7 @@ export function SalesTimeCharts({
           integerTicks
         />
       </div>
-      <p className="text-xs text-zinc-500">Horarios en tu zona horaria ({timeZone}).</p>
+      <p className="text-xs text-zinc-500">Horarios del negocio ({timeZone}).</p>
     </div>
   );
 }

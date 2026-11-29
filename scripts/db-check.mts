@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 
 import { createClient, type PostgrestError } from '@supabase/supabase-js';
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 const ENV_FILE = '.env.local';
 
 if (!existsSync(ENV_FILE)) {
@@ -98,11 +98,30 @@ const columns: [table: 'stores' | 'orders', column: string, version: string][] =
   ['orders', 'customer_ref', 'v4'],
   ['orders', 'receipt_address', 'v5'],
   ['orders', 'receipt_signature', 'v5'],
+  ['orders', 'expires_at', 'v9'],
+  ['orders', 'stock_reserved', 'v9'],
 ];
 for (const [table, column, version] of columns) {
   const { error } = await admin.from(table).select(column).limit(1);
   if (error) fail(`Columna ${table}.${column} (${version}): ${explain(error)}`, RUN_SCHEMA);
   else ok(`Columna ${table}.${column}`);
+}
+
+const { error: limitsTableError } = await admin.from('api_rate_limits').select('bucket').limit(1);
+if (limitsTableError) fail(`Tabla api_rate_limits: ${explain(limitsTableError)}`, RUN_SCHEMA);
+else ok('Tabla de límites persistentes');
+
+const { error: rateLimitRpcError } = await admin.rpc('consume_rate_limit', {
+  p_bucket: 'owner',
+  p_key_hash: '0'.repeat(64),
+  p_limit: 1,
+  p_window_seconds: 60,
+});
+if (rateLimitRpcError) fail(`Función consume_rate_limit: ${rateLimitRpcError.message}`, RUN_SCHEMA);
+else {
+  // Retira el registro sintético creado por la comprobación.
+  await admin.from('api_rate_limits').delete().eq('bucket', 'owner').eq('key_hash', '0'.repeat(64));
+  ok('Función consume_rate_limit');
 }
 
 const { data: mediaBucket, error: mediaBucketError } = await admin.storage.getBucket('vertice-store-media');
