@@ -19,7 +19,7 @@ export default function OnboardingPage() {
           <LanguageSwitcher tone="light" />
         </div>
         <h1 className="mt-2 mb-6 text-2xl font-semibold"><T k="onb.title" /></h1>
-        <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />}>
+        <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-zinc-100" />}>
           <OnboardingGate />
         </Suspense>
       </div>

@@ -19,7 +19,7 @@ function slugify(value: string) {
 }
 
 const inputClass =
-  'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800';
+  'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#211541] placeholder:text-zinc-500';
 
 export function OnboardingForm() {
   const t = useT();
@@ -51,7 +51,7 @@ export function OnboardingForm() {
         <label htmlFor="slug" className="block text-sm font-medium">
           {t('onb.slug')}
         </label>
-        <div className="mt-1 flex items-center rounded-lg border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-800">
+        <div className="mt-1 flex items-center rounded-lg border border-zinc-300 bg-white">
           <span className="pl-3 text-sm text-zinc-500">/tienda/</span>
           <input
             id="slug"
@@ -65,7 +65,7 @@ export function OnboardingForm() {
               setSlugEdited(true);
               setSlug(e.target.value.toLowerCase());
             }}
-            className="w-full rounded-r-lg bg-transparent px-1 py-2 outline-none"
+            className="w-full rounded-r-lg bg-transparent px-1 py-2 text-[#211541] outline-none"
           />
         </div>
       </div>

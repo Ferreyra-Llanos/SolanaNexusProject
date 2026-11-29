@@ -30,7 +30,7 @@ export function LoginForm() {
           type="email"
           required
           autoComplete="email"
-          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#211541] placeholder:text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder:text-zinc-300"
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#211541] placeholder:text-zinc-500"
         />
       </div>
       <div>
@@ -44,7 +44,7 @@ export function LoginForm() {
           required
           minLength={8}
           autoComplete={isSignIn ? 'current-password' : 'new-password'}
-          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#211541] placeholder:text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder:text-zinc-300"
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[#211541] placeholder:text-zinc-500"
         />
       </div>
 
@@ -64,7 +64,7 @@ export function LoginForm() {
         {isSignIn ? t('auth.signIn') : t('auth.signUp')}
       </button>
 
-      <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-center text-sm text-zinc-600">
         {isSignIn ? t('auth.noAccount') : t('auth.haveAccount')}{' '}
         <button
           type="button"
