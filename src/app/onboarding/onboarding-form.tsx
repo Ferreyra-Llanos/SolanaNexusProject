@@ -3,6 +3,7 @@
 import { LoaderCircle } from 'lucide-react';
 import { useActionState, useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
 import { initialActionState } from '@/types/forms';
 
 import { createStore } from './actions';
@@ -21,6 +22,7 @@ const inputClass =
   'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800';
 
 export function OnboardingForm() {
+  const t = useT();
   const [state, action, pending] = useActionState(createStore, initialActionState);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -30,7 +32,7 @@ export function OnboardingForm() {
     <form action={action} className="space-y-4">
       <div>
         <label htmlFor="name" className="block text-sm font-medium">
-          Nombre de la tienda
+          {t('onb.name')}
         </label>
         <input
           id="name"
@@ -47,7 +49,7 @@ export function OnboardingForm() {
       </div>
       <div>
         <label htmlFor="slug" className="block text-sm font-medium">
-          Dirección de tu catálogo
+          {t('onb.slug')}
         </label>
         <div className="mt-1 flex items-center rounded-lg border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-800">
           <span className="pl-3 text-sm text-zinc-500">/tienda/</span>
@@ -69,9 +71,9 @@ export function OnboardingForm() {
       </div>
       <div>
         <label htmlFor="wallet_address" className="block text-sm font-medium">
-          Billetera Solana para cobrar <span className="font-normal text-zinc-500">(opcional, puedes agregarla luego)</span>
+          {t('onb.wallet')} <span className="font-normal text-zinc-500">{t('onb.walletOptional')}</span>
         </label>
-        <input id="wallet_address" name="wallet_address" placeholder="Ej.: 6EtXLEYk…" className={`${inputClass} font-mono text-sm`} />
+        <input id="wallet_address" name="wallet_address" placeholder={t('onb.walletPlaceholder')} className={`${inputClass} font-mono text-sm`} />
       </div>
 
       {state.error && (
@@ -86,7 +88,7 @@ export function OnboardingForm() {
         className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 font-medium text-white hover:bg-violet-700 disabled:opacity-50"
       >
         {pending && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-        Crear mi tienda
+        {t('home.createStore')}
       </button>
     </form>
   );

@@ -3,11 +3,13 @@
 import { LoaderCircle } from 'lucide-react';
 import { useActionState, useState } from 'react';
 
+import { useT } from '@/lib/i18n/client';
 import { initialActionState } from '@/types/forms';
 
 import { signIn, signUp } from './actions';
 
 export function LoginForm() {
+  const t = useT();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [signInState, signInAction, signInPending] = useActionState(signIn, initialActionState);
   const [signUpState, signUpAction, signUpPending] = useActionState(signUp, initialActionState);
@@ -33,7 +35,7 @@ export function LoginForm() {
       </div>
       <div>
         <label htmlFor="password" className="block text-sm font-medium">
-          Contraseña
+          {t('auth.password')}
         </label>
         <input
           id="password"
@@ -59,17 +61,17 @@ export function LoginForm() {
         className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 font-medium text-white hover:bg-violet-700 disabled:opacity-50"
       >
         {pending && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-        {isSignIn ? 'Ingresar' : 'Crear cuenta'}
+        {isSignIn ? t('auth.signIn') : t('auth.signUp')}
       </button>
 
       <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
-        {isSignIn ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
+        {isSignIn ? t('auth.noAccount') : t('auth.haveAccount')}{' '}
         <button
           type="button"
           onClick={() => setMode(isSignIn ? 'signup' : 'signin')}
           className="font-medium text-violet-600 hover:underline"
         >
-          {isSignIn ? 'Regístrate' : 'Ingresa'}
+          {isSignIn ? t('auth.toSignUp') : t('auth.toSignIn')}
         </button>
       </p>
     </form>
